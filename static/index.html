@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Téli Játékportál</title>
-  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="./style.css">
 </head>
 <body>
   <div class="wrap">
@@ -688,6 +688,7 @@
                 <ul style="margin:0; padding-left:16px;">
                   <li><code>tasks_data.py</code> — 9. osztályos fizika (<code>current</code>, <code>voltage</code>, <code>resistance</code>) és logika (<code>logic_eval</code>, <code>logic_equiv</code>) generátor (<code>_build_tasks()</code>), továbbá <code>ALL_TASKS_BY_GRADE</code>, <code>TASKS_BY_ID</code>, <code>TEACHER_TOPIC_META</code>, <code>draw_task()</code> és <code>check_task_answer()</code>.</li>
                   <li><code>ccna_tasks.py</code> — 11. és 12. osztályos feleletválasztós (<code>group: "choice"</code>) feladatbank (<code>build_ccna1_tasks()</code>, <code>build_ccna2_tasks()</code>, <code>_mk(...)</code> segédfüggvény opcionális <code>cli</code> kódblokkal).</li>
+                  <li><code>export_static_tasks.py</code> → <code>static/tasks_bundle.js</code> — a GitHub Pages statikus weboldalhoz exportálja a feladatbankot, hogy Python szerver nélkül is játszható legyen minden játék!</li>
                   <li><code>teacher_config.json</code> — a Tanári oldal mentett témakör-szűrője.</li>
                 </ul>
               </div>
@@ -726,7 +727,8 @@ _mk(
 2. tasks_data.py -> TEACHER_TOPIC_META: ha új "category" kulcsot vettél fel, add meg {"key": "uj_tema", "label": "Megjelenő név"} formában.
 3. Ha új évfolyamot hozol létre (pl. "10"): bővítsd a filter_tasks()-t (tasks_data.py), a #grade-view kártyákat (static/index.html) és a GRADE_META-t (static/app.js).
 4. Ha új válaszformátumot (pl. szabad szöveges mező) szeretnél: egészítsd ki public_task_payload() és check_task_answer()-t (tasks_data.py) + openTaskModal()-t (static/app.js).
-5. Ellenőrzés és indítás:
+5. Ellenőrzés, statikus export (GitHub Pages-hez) és indítás:
+   python3 export_static_tasks.py
    python3 -m unittest test_arena.py -v
    PORT=8765 python3 server.py   (vagy dupla kattintás: inditas.command)</pre>
           </div>
@@ -886,21 +888,22 @@ _mk(
 
   <div id="toast" class="toast hidden"></div>
 
-  <script src="/circuit_svg.js"></script>
-  <script src="/winter_gfx.js"></script>
-  <script src="/chess_local.js"></script>
-  <script src="/brawl_local.js"></script>
-  <script src="/obby_game.js"></script>
-  <script src="/tycoon_game.js"></script>
-  <script src="/td_game.js"></script>
-  <script src="/connect4_game.js"></script>
-  <script src="/coop_game.js"></script>
-  <script src="/soccer_game.js"></script>
-  <script src="/f1_game.js"></script>
-  <script src="/ludo_game.js"></script>
-  <script src="/machinegg_game.js"></script>
-  <script src="/factory_game.js"></script>
-  <script src="/colony_game.js"></script>
-  <script src="/app.js"></script>
+  <script src="./tasks_bundle.js"></script>
+  <script src="./circuit_svg.js"></script>
+  <script src="./winter_gfx.js"></script>
+  <script src="./chess_local.js"></script>
+  <script src="./brawl_local.js"></script>
+  <script src="./obby_game.js"></script>
+  <script src="./tycoon_game.js"></script>
+  <script src="./td_game.js"></script>
+  <script src="./connect4_game.js"></script>
+  <script src="./coop_game.js"></script>
+  <script src="./soccer_game.js"></script>
+  <script src="./f1_game.js"></script>
+  <script src="./ludo_game.js"></script>
+  <script src="./machinegg_game.js"></script>
+  <script src="./factory_game.js"></script>
+  <script src="./colony_game.js"></script>
+  <script src="./app.js"></script>
 </body>
 </html>
