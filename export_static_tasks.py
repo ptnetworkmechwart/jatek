@@ -107,12 +107,12 @@ window.StaticArenaFallback = (() => {{
       const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(str));
       return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, "0")).join("");
     }}
-    return str === "dori123" ? BUNDLE.teacherHash : "";
+    return "";
   }}
 
   async function teacherLogin(pw) {{
     const h = await sha256Hex(String(pw || ""));
-    if (h !== BUNDLE.teacherHash && pw !== "dori123") {{
+    if (h !== BUNDLE.teacherHash) {{
       throw new Error("Hibás tanári jelszó.");
     }}
     return {{ ok: true, ...getTeacherState() }};
@@ -120,7 +120,7 @@ window.StaticArenaFallback = (() => {{
 
   async function saveTeacherConfig(pw, newCfg) {{
     const h = await sha256Hex(String(pw || ""));
-    if (h !== BUNDLE.teacherHash && pw !== "dori123") {{
+    if (h !== BUNDLE.teacherHash) {{
       throw new Error("Hibás tanári jelszó.");
     }}
     const updated = {{}};
