@@ -6,7 +6,7 @@ Repó: https://github.com/ptnetworkmechwart/jatek
 
 ## Főbb funkciók és Játékmódok
 - **Évfolyamválasztó (9. / 11. / 12. osztály)**: minden játék ugyanazokkal a mechanikákkal indul, az adott évfolyam aktivált feladatbankjából húzva.
-- **Tanári oldal** (`dori123` jelszóval): témakörönkénti ki-/bekapcsolás (`teacher_config.json`), valamint beépített forráskód- és továbbfejlesztési útmutató.
+
 - **Játékok**:
   - Téli Sakk-Párbaj (1 gépen ketten / Bot ellen)
   - Hócsata Aréna (3D osztott képernyős, 5 pálya, 6 fegyver)
