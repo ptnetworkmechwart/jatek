@@ -227,6 +227,7 @@ class TestServerManagerAndAPI(unittest.TestCase):
         for fname in (
             "index.html",
             "style.css",
+            "tasks_bundle.js",
             "circuit_svg.js",
             "winter_gfx.js",
             "chess_local.js",

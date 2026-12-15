@@ -339,12 +339,28 @@
     el._t = setTimeout(() => el.classList.add("hidden"), ms);
   }
 
+  let useStaticFallback = false;
+
   async function api(url, body = null) {
     const opts = body
       ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }
       : { method: "GET" };
-    const resp = await fetch(url, opts);
-    const data = await resp.json().catch(() => ({}));
+    let resp;
+    try {
+      resp = await fetch(url, opts);
+    } catch (netErr) {
+      const e = new Error("NO_BACKEND");
+      e.noBackend = true;
+      throw e;
+    }
+    const text = await resp.text();
+    let data = {};
+    try { data = JSON.parse(text); } catch { data = {}; }
+    if ((resp.status === 404 || resp.status === 405 || resp.status === 501) && !data.error) {
+      const e = new Error("NO_BACKEND");
+      e.noBackend = true;
+      throw e;
+    }
     if (!resp.ok) throw new Error(data.error || data.message || `HTTP ${resp.status}`);
     return data;
   }
@@ -353,9 +369,24 @@
   async function drawTask(_ignoredTopic, excludeId = null) {
     const excl = [...state.recentTaskIds];
     if (excludeId && !excl.includes(excludeId)) excl.push(excludeId);
-    let url = `/api/practice/draw?topic=mixed&grade=${encodeURIComponent(state.grade)}`;
-    if (excl.length) url += `&exclude=${encodeURIComponent(excl.join(","))}`;
-    const res = await api(url);
+    const exclStr = excl.join(",");
+    let res;
+    if (!useStaticFallback) {
+      try {
+        let url = `/api/practice/draw?topic=mixed&grade=${encodeURIComponent(state.grade)}`;
+        if (exclStr) url += `&exclude=${encodeURIComponent(exclStr)}`;
+        res = await api(url);
+      } catch (e) {
+        if (e && e.noBackend && window.StaticArenaFallback) {
+          useStaticFallback = true;
+          res = window.StaticArenaFallback.drawTask("mixed", exclStr, state.grade);
+        } else {
+          throw e;
+        }
+      }
+    } else {
+      res = window.StaticArenaFallback.drawTask("mixed", exclStr, state.grade);
+    }
     if (res.task && res.task.id) {
       state.recentTaskIds = state.recentTaskIds.filter((id) => id !== res.task.id);
       state.recentTaskIds.push(res.task.id);
@@ -365,7 +396,18 @@
   }
 
   async function checkTask(taskId, submission) {
-    return await api("/api/practice/check", { task_id: taskId, submission });
+    if (!useStaticFallback) {
+      try {
+        return await api("/api/practice/check", { task_id: taskId, submission });
+      } catch (e) {
+        if (e && e.noBackend && window.StaticArenaFallback) {
+          useStaticFallback = true;
+          return window.StaticArenaFallback.checkTask(taskId, submission);
+        }
+        throw e;
+      }
+    }
+    return window.StaticArenaFallback.checkTask(taskId, submission);
   }
 
   function isModalOpen() {
@@ -615,10 +657,24 @@
   async function saveTeacherConfig(showOkToast = true) {
     if (!state.teacherPw || !state.teacherState) return false;
     try {
-      const res = await api("/api/teacher/config", {
-        password: state.teacherPw,
-        config: state.teacherState.config,
-      });
+      let res;
+      if (!useStaticFallback) {
+        try {
+          res = await api("/api/teacher/config", {
+            password: state.teacherPw,
+            config: state.teacherState.config,
+          });
+        } catch (e) {
+          if (e && e.noBackend && window.StaticArenaFallback) {
+            useStaticFallback = true;
+            res = await window.StaticArenaFallback.saveTeacherConfig(state.teacherPw, state.teacherState.config);
+          } else {
+            throw e;
+          }
+        }
+      } else {
+        res = await window.StaticArenaFallback.saveTeacherConfig(state.teacherPw, state.teacherState.config);
+      }
       state.teacherState = { config: res.config, meta: res.meta };
       state.recentTaskIds = [];
       state.pracLastId = null;
@@ -647,7 +703,21 @@
     ev.preventDefault();
     const pw = $("teacher-pw").value;
     try {
-      const res = await api("/api/teacher/login", { password: pw });
+      let res;
+      if (!useStaticFallback) {
+        try {
+          res = await api("/api/teacher/login", { password: pw });
+        } catch (e) {
+          if (e && e.noBackend && window.StaticArenaFallback) {
+            useStaticFallback = true;
+            res = await window.StaticArenaFallback.teacherLogin(pw);
+          } else {
+            throw e;
+          }
+        }
+      } else {
+        res = await window.StaticArenaFallback.teacherLogin(pw);
+      }
       state.teacherPw = pw;
       state.teacherState = { config: res.config, meta: res.meta };
       $("teacher-login-box").classList.add("hidden");
@@ -791,15 +861,38 @@
       const name = $("ludo-name").value.trim() || "Játékos";
       try {
         let res;
-        if (act === "join") {
-          const code = $("ludo-code-input").value.trim().toUpperCase();
-          if (!code) { showToast("Add meg az 5 karakteres szobakódot!", "bad"); return; }
-          res = await api("/api/ludo/join", { code, name });
+        if (!useStaticFallback) {
+          try {
+            if (act === "join") {
+              const code = $("ludo-code-input").value.trim().toUpperCase();
+              if (!code) { showToast("Add meg az 5 karakteres szobakódot!", "bad"); return; }
+              res = await api("/api/ludo/join", { code, name });
+            } else {
+              res = await api("/api/ludo/create", { name, grade: state.grade });
+            }
+          } catch (e) {
+            if (e && e.noBackend && window.StaticArenaFallback) {
+              useStaticFallback = true;
+              if (act === "join") {
+                showToast("Statikus (GitHub Pages) módban online szobákhoz Python szerver kell; helyi Bot mód indítható!", "bad", 3600);
+                return;
+              }
+              showView("ludo-view", true);
+              LudoGame.startLocal(name, appHooks);
+              return;
+            }
+            throw e;
+          }
+          showView("ludo-view", true);
+          LudoGame.start(res, appHooks);
         } else {
-          res = await api("/api/ludo/create", { name, grade: state.grade });
+          if (act === "join") {
+            showToast("Statikus (GitHub Pages) módban online szobákhoz Python szerver kell; válaszd az Új szoba (Bot) módot!", "bad", 3600);
+            return;
+          }
+          showView("ludo-view", true);
+          LudoGame.startLocal(name, appHooks);
         }
-        showView("ludo-view", true);
-        LudoGame.start(res, appHooks);
       } catch (e) {
         showToast(e.message, "bad");
       }
