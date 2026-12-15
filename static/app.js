@@ -768,7 +768,7 @@
     card.onclick = () => {
       const pick = card.dataset.pick;
       state.pickedGame = pick;
-      const g = GUIDES[pick];
+      const g = GUIDES[pick] || GUIDES.overview;
       $("setup-title").textContent = `${g.title} · ${(GRADE_META[state.grade] || GRADE_META["9"]).badge}`;
       $("setup-guide").innerHTML = g.guide;
       $("setup-chess").classList.toggle("hidden", pick !== "chess");
