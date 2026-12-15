@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Téli Játékportál</title>
-  <link rel="stylesheet" href="./style.css">
+  <link rel="stylesheet" href="/style.css">
 </head>
 <body>
   <div class="wrap">
@@ -177,6 +177,15 @@
           <p>Irányíts lakosokat, oszd be a munkásokat, fűtsd a várost -55°C hóviharokban, küldj expedíciót és építsd fel a 3D Citadellát!</p>
         </div>
         <span class="btn warn full">Belépés</span>
+      </button>
+
+      <button type="button" class="menu-card" data-pick="logistics">
+        <div>
+          <div class="tag-row"><span class="tag green">Egyjátékos</span><span class="tag gold">Úthálózat & Kamionok</span></div>
+          <h2>Logisztika & Úthálózat Mester</h2>
+          <p>Építs úthálózatot, bányákat, kohót, gépgyárat és erőműveket! Kövesd a kamionok útvonalát és előzd meg a dugókat feladattal!</p>
+        </div>
+        <span class="btn good full">Belépés</span>
       </button>
     </main>
 
@@ -674,64 +683,6 @@
             <button type="button" id="teacher-save-btn" class="btn good">Beállítások mentése</button>
             <button type="button" id="teacher-logout-btn" class="btn danger sm">Kijelentkezés</button>
           </div>
-
-          <div id="teacher-dev-box" class="dev-doc-box">
-            <h3>Forráskód és Továbbfejlesztési Útmutató (Új feladatok hozzáadásához)</h3>
-            <p class="sub" style="margin:0; font-size:13px;">
-              GitHub repó: <a href="https://github.com/ptnetworkmechwart/jatek" target="_blank" rel="noopener noreferrer" style="color:#7dd3fc; font-weight:700;">https://github.com/ptnetworkmechwart/jatek</a>
-              · Klónozás: <code>git clone https://github.com/ptnetworkmechwart/jatek.git</code>
-            </p>
-
-            <div class="dev-file-grid">
-              <div class="dev-file-card">
-                <h4>1. Feladatbankok (Ide kerülnek az új feladatok)</h4>
-                <ul style="margin:0; padding-left:16px;">
-                  <li><code>tasks_data.py</code> — 9. osztályos fizika (<code>current</code>, <code>voltage</code>, <code>resistance</code>) és logika (<code>logic_eval</code>, <code>logic_equiv</code>) generátor (<code>_build_tasks()</code>), továbbá <code>ALL_TASKS_BY_GRADE</code>, <code>TASKS_BY_ID</code>, <code>TEACHER_TOPIC_META</code>, <code>draw_task()</code> és <code>check_task_answer()</code>.</li>
-                  <li><code>ccna_tasks.py</code> — 11. és 12. osztályos feleletválasztós (<code>group: "choice"</code>) feladatbank (<code>build_ccna1_tasks()</code>, <code>build_ccna2_tasks()</code>, <code>_mk(...)</code> segédfüggvény opcionális <code>cli</code> kódblokkal).</li>
-                  <li><code>export_static_tasks.py</code> → <code>static/tasks_bundle.js</code> — a GitHub Pages statikus weboldalhoz exportálja a feladatbankot, hogy Python szerver nélkül is játszható legyen minden játék!</li>
-                  <li><code>teacher_config.json</code> — a Tanári oldal mentett témakör-szűrője.</li>
-                </ul>
-              </div>
-              <div class="dev-file-card">
-                <h4>2. Szerver, Játékok és Tesztek</h4>
-                <ul style="margin:0; padding-left:16px;">
-                  <li><code>server.py</code> — külső függőség nélküli Python HTTP + WebSocket szerver (<code>/api/practice/draw</code>, <code>/api/practice/check</code>, <code>/api/teacher/login</code>, <code>/api/teacher/config</code>).</li>
-                  <li><code>chess_engine.py</code>, <code>brawl_engine.py</code>, <code>ludo_engine.py</code> — online játékmotorok.</li>
-                  <li><code>static/index.html</code> + <code>static/app.js</code> — évfolyamválasztó, menü, közös feladatmodál (<code>openTaskModal()</code>) és tanári felület.</li>
-                  <li><code>static/*.js</code> — önálló játékmotorok (pl. <code>factory_game.js</code>, <code>colony_game.js</code>, <code>tycoon_game.js</code>, <code>f1_game.js</code>, <code>machinegg_game.js</code>, <code>td_game.js</code>).</li>
-                  <li><code>test_arena.py</code> — automata feladat- és szerverteszt (<code>python3 -m unittest test_arena.py -v</code>).</li>
-                </ul>
-              </div>
-            </div>
-
-            <h4>3. Hogyan tudsz gyorsan új feleletválasztós feladatokat vagy új témakört hozzáadni?</h4>
-            <p class="sub" style="margin:0; font-size:12.5px;">
-              A legegyszerűbb a <code>group: "choice"</code> (4 válaszopciós) formátum a <code>ccna_tasks.py</code> vagy egy saját Python modul használatával. Minden játék automatikusan ebből a közös API-ból húz feladatot — a játékmotorokhoz nem kell hozzányúlni!
-            </p>
-            <pre class="dev-code"># Példa új feladat felvételére (pl. ccna_tasks.py vagy saját lista):
-_mk(
-    tid="uj_tema_1",              # Egyedi azonosító (szerepelnie kell a TASKS_BY_ID-ban)
-    grade="11",                   # "9", "11" vagy "12" (lásd lent új évfolyamnál)
-    category="uj_tema",           # Egyezzen a TEACHER_TOPIC_META kulcsával
-    level="Alap",                 # Nehézségi címke ("Alap", "Közepes", "Haladó")
-    title="Feladat címe",
-    prompt="A kérdés pontos szövege a diáknak...",
-    options=["A opció", "B opció", "C opció", "D opció"],
-    answer=1,                     # Helyes válasz indexe 0-tól (itt a "B opció")
-    explanation="Rövid indoklás hibás vagy helyes válasz után.",
-    cli="opcionális kód/parancs doboz",  # ha nincs rá szükség, hagyd el
-)</pre>
-
-            <h4>4. Bekötési lépések (3 helyen a kódban + ellenőrzés)</h4>
-            <pre class="dev-code">1. tasks_data.py -> ALL_TASKS_BY_GRADE: add hozzá az új feladatlistát a megfelelő évfolyamhoz (automatikusan bekerül a TASKS_BY_ID-ba is).
-2. tasks_data.py -> TEACHER_TOPIC_META: ha új "category" kulcsot vettél fel, add meg {"key": "uj_tema", "label": "Megjelenő név"} formában.
-3. Ha új évfolyamot hozol létre (pl. "10"): bővítsd a filter_tasks()-t (tasks_data.py), a #grade-view kártyákat (static/index.html) és a GRADE_META-t (static/app.js).
-4. Ha új válaszformátumot (pl. szabad szöveges mező) szeretnél: egészítsd ki public_task_payload() és check_task_answer()-t (tasks_data.py) + openTaskModal()-t (static/app.js).
-5. Ellenőrzés, statikus export (GitHub Pages-hez) és indítás:
-   python3 export_static_tasks.py
-   python3 -m unittest test_arena.py -v
-   PORT=8765 python3 server.py   (vagy dupla kattintás: inditas.command)</pre>
-          </div>
         </div>
       </div>
     </section>
@@ -832,6 +783,62 @@ _mk(
         <span><b style="color:#fb923c;">3D Irányítás:</b> <kbd>M</kbd> Saját Gyűjtés / Építés váltás | <b>Bal-kattintás</b> Gyűjt, Épít vagy Munkás beosztás | <b>Jobb-egérhúzás</b> 3D forgatás | <kbd>WASD</kbd> Kamera | <b>Görgő</b> Zoom</span>
       </div>
     </section>
+
+    <!-- 18. LOGISZTIKA & ÚTHÁLÓZAT MESTER -->
+    <section id="logistics-view" class="game-screen hidden">
+      <div class="game-header">
+        <div style="display:flex; align-items:center; gap:7px; flex-wrap:wrap;">
+          <span class="badge" id="log-time">00:00</span>
+          <span class="pill" id="log-money">Tőke: 1 150 Ft</span>
+          <span class="pill" id="log-sites">Épületek: 4</span>
+          <span class="badge" id="log-power">Áram: 4 / 4 MW</span>
+          <span class="pill" id="log-ship">Szállítmány: 0 / 80</span>
+          <div style="display:flex; gap:4px;">
+            <button type="button" id="log-spd-0" class="btn sm">||</button>
+            <button type="button" id="log-spd-1" class="btn good sm">1x</button>
+            <button type="button" id="log-spd-2" class="btn sm">2x</button>
+            <button type="button" id="log-spd-4" class="btn sm">4x</button>
+          </div>
+          <button type="button" id="log-bonus-btn" class="btn warn sm">+Tőke Szerződés (Feladat)</button>
+        </div>
+        <div style="display:flex; gap:6px; flex-wrap:wrap;">
+          <button type="button" id="log-save-btn" class="btn sm">Mentés</button>
+          <button type="button" id="log-load-btn" class="btn sm">Betöltés</button>
+          <button type="button" class="btn warn sm btn-help" data-help="logistics">Segítség</button>
+          <button type="button" id="log-restart" class="btn primary sm">Új</button>
+          <button type="button" class="btn sm btn-back-menu">Főmenü</button>
+        </div>
+      </div>
+
+      <div id="log-win-box" class="hidden" style="padding:8px 14px; border-radius:12px; background:rgba(34,197,94,0.22); border:2px solid var(--good); display:flex; align-items:center; justify-content:space-between; gap:10px; flex-shrink:0;">
+        <strong>Gratulálunk! Teljesítetted a 80 ipari szállítmányt! Szabadon építhetsz tovább.</strong>
+      </div>
+
+      <div class="split-screen">
+        <div class="arena-shell"><canvas id="log-canvas" width="1160" height="660"></canvas></div>
+        <aside class="ty-side">
+          <div id="log-side" class="ty-shop-list"></div>
+        </aside>
+      </div>
+
+      <div class="log-dock">
+        <div class="log-dock-group">
+          <button type="button" class="btn warn sm" data-log-dock="roads">[1] Út</button>
+          <button type="button" class="btn sm" data-log-dock="industry">[2] Ipar</button>
+          <button type="button" class="btn sm" data-log-dock="power">[3] Energia</button>
+          <button type="button" class="btn sm" data-log-dock="traffic">[4] Forgalom</button>
+          <button type="button" class="btn sm" data-log-dock="pan">[5] Mozgatás / Kamion</button>
+          <button type="button" class="btn sm" data-log-dock="bulldoze">[6] Bontás</button>
+          <button type="button" id="log-undo-btn" class="btn sm">Vissza</button>
+        </div>
+        <div class="log-dock-group">
+          <span style="font-size:11.5px; color:#cbd5e1;">Kattints kamionra az útvonalhoz · Húzás: mozgat · Görgő: zoom</span>
+          <button type="button" id="log-zoom-out" class="btn sm">-</button>
+          <button type="button" id="log-zoom-home" class="btn sm">Közép</button>
+          <button type="button" id="log-zoom-in" class="btn sm">+</button>
+        </div>
+      </div>
+    </section>
   </div>
 
   <!-- SHARED TASK MODAL -->
@@ -888,22 +895,22 @@ _mk(
 
   <div id="toast" class="toast hidden"></div>
 
-  <script src="./tasks_bundle.js"></script>
-  <script src="./circuit_svg.js"></script>
-  <script src="./winter_gfx.js"></script>
-  <script src="./chess_local.js"></script>
-  <script src="./brawl_local.js"></script>
-  <script src="./obby_game.js"></script>
-  <script src="./tycoon_game.js"></script>
-  <script src="./td_game.js"></script>
-  <script src="./connect4_game.js"></script>
-  <script src="./coop_game.js"></script>
-  <script src="./soccer_game.js"></script>
-  <script src="./f1_game.js"></script>
-  <script src="./ludo_game.js"></script>
-  <script src="./machinegg_game.js"></script>
-  <script src="./factory_game.js"></script>
-  <script src="./colony_game.js"></script>
-  <script src="./app.js"></script>
+  <script src="/circuit_svg.js"></script>
+  <script src="/winter_gfx.js"></script>
+  <script src="/chess_local.js"></script>
+  <script src="/brawl_local.js"></script>
+  <script src="/obby_game.js"></script>
+  <script src="/tycoon_game.js"></script>
+  <script src="/td_game.js"></script>
+  <script src="/connect4_game.js"></script>
+  <script src="/coop_game.js"></script>
+  <script src="/soccer_game.js"></script>
+  <script src="/f1_game.js"></script>
+  <script src="/ludo_game.js"></script>
+  <script src="/machinegg_game.js"></script>
+  <script src="/factory_game.js"></script>
+  <script src="/colony_game.js"></script>
+  <script src="/logistics_game.js"></script>
+  <script src="/app.js"></script>
 </body>
 </html>

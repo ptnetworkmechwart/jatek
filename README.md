@@ -3,17 +3,10 @@
 Többévfolyamos (9., 11. és 12. osztály) magyar nyelvű oktatójáték-portál, ahol a játékbeli előrehaladás, fejlesztés, képességfeloldás és boxkiállás feladathoz kötött. Külső Python csomagot nem igényel (beépített HTTP + WebSocket szerverrel fut).
 
 Repó: https://github.com/ptnetworkmechwart/jatek
-Online (GitHub Pages bekapcsolása után): https://ptnetworkmechwart.github.io/jatek/
-
-## GitHub Pages élesítése (Ingyenes, 24/7 szerver nélküli futás)
-A projekt tartalmazza a `static/tasks_bundle.js` statikus feladatmotort és a gyökér `index.html`-t, így GitHub Pages-ről közvetlenül játszható:
-1. A GitHubon a repóban nyisd meg a **Settings** → **Pages** menüt.
-2. A **Source / Branch** résznél válaszd ki a **`main`** ágat és a **`/ (root)`** mappát, majd kattints a **Save** gombra.
-3. Fél percen belül elérhető lesz a diákoknak a publikus weboldalon: `https://ptnetworkmechwart.github.io/jatek/`
 
 ## Főbb funkciók és Játékmódok
 - **Évfolyamválasztó (9. / 11. / 12. osztály)**: minden játék ugyanazokkal a mechanikákkal indul, az adott évfolyam aktivált feladatbankjából húzva.
-
+- **Tanári oldal** (`dori123` jelszóval): témakörönkénti ki-/bekapcsolás (`teacher_config.json`), valamint beépített forráskód- és továbbfejlesztési útmutató.
 - **Játékok**:
   - Téli Sakk-Párbaj (1 gépen ketten / Bot ellen)
   - Hócsata Aréna (3D osztott képernyős, 5 pálya, 6 fegyver)
@@ -26,6 +19,7 @@ A projekt tartalmazza a `static/tasks_bundle.js` statikus feladatmotort és a gy
   - A Tojásgyár (MachinEGG-stílusú futószalagos tojásfarm)
   - 3D Automatizált Gyárváros (szalagok, fúrók, kohók, összeszerelők, rakétaprojekt)
   - 3D Téli Város & Citadella (túlélő városépítő, munkásbeosztás, hőzónák)
+  - Logisztika & Úthálózat Mester (úthálózat, bányák, kohó, gépgyár, kamion-útvonalak, MW energia)
   - Szabad Feladatgyakorló (súgóval és részletes magyarázattal)
 
 ## Gyors Indítás

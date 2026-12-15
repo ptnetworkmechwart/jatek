@@ -39,6 +39,7 @@
         `<div class="help-sec"><h4>A Tojásgyár</h4>Automatizált tyúkfarm és gyárszalag: gyűjtsd a tojásokat, építs mosót, bélyegzőt, aranyozót, mókust és automata kamiont feladattal!</div>` +
         `<div class="help-sec"><h4>3D Automatizált Gyárváros</h4>Építs 3D futószalag-hálózatot, fúrókat, kohókat, elosztókat és 2 bemenetes összeszerelőket komplex gyártási láncokkal a Rakéta kilövéséig!</div>` +
         `<div class="help-sec"><h4>3D Téli Város & Citadella</h4>Városépítő és túlélő stratégia: oszd be a lakosokat, fűtsd a kerületeket -55°C hóviharokban, kutass technológiát és építs 4 Citadellát!</div>` +
+        `<div class="help-sec"><h4>Logisztika & Úthálózat Mester</h4>Építs kétsávos aszfaltutakat és hidakat, kösd össze a Bányákat -> Kohót -> Gépgyárat -> Export Terminált, láss el mindent MW energiával, és kattints a kamionokra az útvonalukhoz!</div>` +
         `<div class="help-sec"><h4>Gyakorló</h4>Időkorlát és büntetés nélküli gyakorlás a kiválasztott évfolyamon belül, azonnali magyarázattal és súgóval.</div>` +
         `</div>`,
     },
@@ -249,6 +250,20 @@
         `<b>1. hiba:</b> -10% Szén/Arany + morálcsökkenés | <b>2. hiba:</b> -20% + hidegbetörés | <b>3+ hiba:</b> -35% Szén/Arany + súlyos hideghullám!</div>` +
         `</div>`,
     },
+    logistics: {
+      title: "Logisztika & Úthálózat Mester - Útmutató",
+      guide:
+        `<div class="help-grid">` +
+        `<div class="help-sec"><h4>Hálózat és Gyártási Lánc</h4>` +
+        `<ul><li><b>1. Utak és Hidak:</b> Húzz aszfaltutakat a Bányák, Kohók, Gépgyárak és az Export Terminál között! A folyón áthúzva automatikusan Híd épül.</li>` +
+        `<li><b>2. Termelés:</b> Ércbánya -> Kohó (Acélrúd) -> Gépgyár (Ipari Áru) -> Export Terminál (eladás!).</li>` +
+        `<li><b>3. Áram & Forgalom:</b> Ha több MW kell, építs Napelemet vagy Szélerőművet. Dugónál tégy Jelzőlámpát vagy Gyorsforgalmi Aszfaltot!</li></ul></div>` +
+        `<div class="help-sec"><h4>Irányítás & Sebesség</h4>` +
+        `Kattints egy kamionra az útvonala megtekintéséhez | Jobb-egérhúzás / <kbd>WASD</kbd>: Térkép | Görgő: Zoom | <kbd>1-6</kbd> Eszközök | <kbd>Space</kbd> Szünet</div>` +
+        `<div class="help-sec full"><h4>Büntetés hibás válasznál</h4>` +
+        `Az erőművek, haladó üzemek, forgalmi fejlesztések és bónuszszerződések feladathoz kötöttek. <b>1-3+ hiba:</b> -10% / -20% / -35% Tőke és átmeneti hálózati zavar!</div>` +
+        `</div>`,
+    },
   };
 
   const state = {
@@ -324,28 +339,12 @@
     el._t = setTimeout(() => el.classList.add("hidden"), ms);
   }
 
-  let useStaticFallback = false;
-
   async function api(url, body = null) {
     const opts = body
       ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }
       : { method: "GET" };
-    let resp;
-    try {
-      resp = await fetch(url, opts);
-    } catch (netErr) {
-      const e = new Error("NO_BACKEND");
-      e.noBackend = true;
-      throw e;
-    }
-    const text = await resp.text();
-    let data = {};
-    try { data = JSON.parse(text); } catch { data = {}; }
-    if ((resp.status === 404 || resp.status === 405 || resp.status === 501) && !data.error) {
-      const e = new Error("NO_BACKEND");
-      e.noBackend = true;
-      throw e;
-    }
+    const resp = await fetch(url, opts);
+    const data = await resp.json().catch(() => ({}));
     if (!resp.ok) throw new Error(data.error || data.message || `HTTP ${resp.status}`);
     return data;
   }
@@ -354,24 +353,9 @@
   async function drawTask(_ignoredTopic, excludeId = null) {
     const excl = [...state.recentTaskIds];
     if (excludeId && !excl.includes(excludeId)) excl.push(excludeId);
-    const exclStr = excl.join(",");
-    let res;
-    if (!useStaticFallback) {
-      try {
-        let url = `/api/practice/draw?topic=mixed&grade=${encodeURIComponent(state.grade)}`;
-        if (exclStr) url += `&exclude=${encodeURIComponent(exclStr)}`;
-        res = await api(url);
-      } catch (e) {
-        if (e && e.noBackend && window.StaticArenaFallback) {
-          useStaticFallback = true;
-          res = window.StaticArenaFallback.drawTask("mixed", exclStr, state.grade);
-        } else {
-          throw e;
-        }
-      }
-    } else {
-      res = window.StaticArenaFallback.drawTask("mixed", exclStr, state.grade);
-    }
+    let url = `/api/practice/draw?topic=mixed&grade=${encodeURIComponent(state.grade)}`;
+    if (excl.length) url += `&exclude=${encodeURIComponent(excl.join(","))}`;
+    const res = await api(url);
     if (res.task && res.task.id) {
       state.recentTaskIds = state.recentTaskIds.filter((id) => id !== res.task.id);
       state.recentTaskIds.push(res.task.id);
@@ -381,18 +365,7 @@
   }
 
   async function checkTask(taskId, submission) {
-    if (!useStaticFallback) {
-      try {
-        return await api("/api/practice/check", { task_id: taskId, submission });
-      } catch (e) {
-        if (e && e.noBackend && window.StaticArenaFallback) {
-          useStaticFallback = true;
-          return window.StaticArenaFallback.checkTask(taskId, submission);
-        }
-        throw e;
-      }
-    }
-    return window.StaticArenaFallback.checkTask(taskId, submission);
+    return await api("/api/practice/check", { task_id: taskId, submission });
   }
 
   function isModalOpen() {
@@ -576,11 +549,12 @@
     MachineggGame.stop();
     FactoryGame.stop();
     ColonyGame.stop();
+    LogisticsGame.stop();
     closeTaskModal(true);
     closeHelpModal();
     document.body.classList.toggle("in-game", isGameScreen);
     if (isGameScreen) blurActive();
-    for (const id of ["grade-view", "menu-view", "setup-view", "chess-view", "brawl-view", "obby-view", "tycoon-view", "td-view", "practice-view", "connect4-view", "coop-view", "soccer-view", "f1-view", "ludo-view", "teacher-view", "machinegg-view", "factory-view", "colony-view"]) {
+    for (const id of ["grade-view", "menu-view", "setup-view", "chess-view", "brawl-view", "obby-view", "tycoon-view", "td-view", "practice-view", "connect4-view", "coop-view", "soccer-view", "f1-view", "ludo-view", "teacher-view", "machinegg-view", "factory-view", "colony-view", "logistics-view"]) {
       $(id).classList.toggle("hidden", id !== viewId);
     }
     $("btn-change-grade").classList.toggle("hidden", viewId === "grade-view" || viewId === "teacher-view" || isGameScreen);
@@ -641,24 +615,10 @@
   async function saveTeacherConfig(showOkToast = true) {
     if (!state.teacherPw || !state.teacherState) return false;
     try {
-      let res;
-      if (!useStaticFallback) {
-        try {
-          res = await api("/api/teacher/config", {
-            password: state.teacherPw,
-            config: state.teacherState.config,
-          });
-        } catch (e) {
-          if (e && e.noBackend && window.StaticArenaFallback) {
-            useStaticFallback = true;
-            res = await window.StaticArenaFallback.saveTeacherConfig(state.teacherPw, state.teacherState.config);
-          } else {
-            throw e;
-          }
-        }
-      } else {
-        res = await window.StaticArenaFallback.saveTeacherConfig(state.teacherPw, state.teacherState.config);
-      }
+      const res = await api("/api/teacher/config", {
+        password: state.teacherPw,
+        config: state.teacherState.config,
+      });
       state.teacherState = { config: res.config, meta: res.meta };
       state.recentTaskIds = [];
       state.pracLastId = null;
@@ -687,21 +647,7 @@
     ev.preventDefault();
     const pw = $("teacher-pw").value;
     try {
-      let res;
-      if (!useStaticFallback) {
-        try {
-          res = await api("/api/teacher/login", { password: pw });
-        } catch (e) {
-          if (e && e.noBackend && window.StaticArenaFallback) {
-            useStaticFallback = true;
-            res = await window.StaticArenaFallback.teacherLogin(pw);
-          } else {
-            throw e;
-          }
-        }
-      } else {
-        res = await window.StaticArenaFallback.teacherLogin(pw);
-      }
+      const res = await api("/api/teacher/login", { password: pw });
       state.teacherPw = pw;
       state.teacherState = { config: res.config, meta: res.meta };
       $("teacher-login-box").classList.add("hidden");
@@ -845,38 +791,15 @@
       const name = $("ludo-name").value.trim() || "Játékos";
       try {
         let res;
-        if (!useStaticFallback) {
-          try {
-            if (act === "join") {
-              const code = $("ludo-code-input").value.trim().toUpperCase();
-              if (!code) { showToast("Add meg az 5 karakteres szobakódot!", "bad"); return; }
-              res = await api("/api/ludo/join", { code, name });
-            } else {
-              res = await api("/api/ludo/create", { name, grade: state.grade });
-            }
-          } catch (e) {
-            if (e && e.noBackend && window.StaticArenaFallback) {
-              useStaticFallback = true;
-              if (act === "join") {
-                showToast("Statikus (GitHub Pages) módban online szobákhoz Python szerver kell; helyi Bot mód indítható!", "bad", 3600);
-                return;
-              }
-              showView("ludo-view", true);
-              LudoGame.startLocal(name, appHooks);
-              return;
-            }
-            throw e;
-          }
-          showView("ludo-view", true);
-          LudoGame.start(res, appHooks);
+        if (act === "join") {
+          const code = $("ludo-code-input").value.trim().toUpperCase();
+          if (!code) { showToast("Add meg az 5 karakteres szobakódot!", "bad"); return; }
+          res = await api("/api/ludo/join", { code, name });
         } else {
-          if (act === "join") {
-            showToast("Statikus (GitHub Pages) módban online szobákhoz Python szerver kell; válaszd az Új szoba (Bot) módot!", "bad", 3600);
-            return;
-          }
-          showView("ludo-view", true);
-          LudoGame.startLocal(name, appHooks);
+          res = await api("/api/ludo/create", { name, grade: state.grade });
         }
+        showView("ludo-view", true);
+        LudoGame.start(res, appHooks);
       } catch (e) {
         showToast(e.message, "bad");
       }
@@ -891,6 +814,9 @@
     } else if (pick === "colony") {
       showView("colony-view", true);
       ColonyGame.start({}, appHooks);
+    } else if (pick === "logistics") {
+      showView("logistics-view", true);
+      LogisticsGame.start({}, appHooks);
     } else {
       showView("practice-view", false);
       drawPracticeTask();
@@ -919,6 +845,7 @@
   $("egg-win-rematch").onclick = () => { MachineggGame.start(state.lastEggOpts || { mode: "normal" }, appHooks); };
   $("fac-restart").onclick = () => FactoryGame.start({}, appHooks);
   $("col-restart").onclick = () => ColonyGame.start({}, appHooks);
+  $("log-restart").onclick = () => LogisticsGame.start({}, appHooks);
 
   // ---------- PRACTICE MODE ----------
   $("btn-prac-next").onclick = drawPracticeTask;

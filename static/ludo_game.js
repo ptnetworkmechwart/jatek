@@ -49,201 +49,8 @@ window.LudoGame = (() => {
   let app = null;
   let session = null;
   let hitTargets = [];
-  let localEngine = null;
-
-  const COLOR_ORDER = ["red", "green", "yellow", "blue"];
-  const COLOR_NAMES = { red: "Piros", green: "Zöld", yellow: "Sárga", blue: "Kék" };
-
-  function makeLocalEngine(hostName) {
-    const st = {
-      seats: [{ color: "red", color_name: "Piros", name: hostName || "Játékos", token: "LOCAL_HOST", is_bot: false, captures: 0 }],
-      pawns: { red: [-1, -1, -1, -1], green: [-1, -1, -1, -1], yellow: [-1, -1, -1, -1], blue: [-1, -1, -1, -1] },
-      wrongStreak: { red: 0, green: 0, yellow: 0, blue: 0 },
-      started: false,
-      winner: null,
-      win_reason: "",
-      turnIdx: 0,
-      phase: "roll",
-      dice: null,
-      rollSeq: 0,
-      lastRolledDice: null,
-      lastRolledBy: "",
-      pendingTask: null,
-      log: [],
-      lastTaskId: null,
-    };
-    const legalPawns = (col, d) => {
-      const out = [];
-      st.pawns[col].forEach((p, idx) => {
-        if (p === -1) { if (d === 6) out.push(idx); }
-        else if (p + d <= 56) out.push(idx);
-      });
-      return out;
-    };
-    const advanceTurn = () => {
-      st.phase = "roll";
-      st.dice = null;
-      st.pendingTask = null;
-      if (st.seats.length > 0) st.turnIdx = (st.turnIdx + 1) % st.seats.length;
-    };
-    const snap = () => {
-      const cur = st.seats[st.turnIdx] || st.seats[0];
-      const seatsOut = st.seats.map((s) => ({
-        color: s.color,
-        color_name: s.color_name,
-        name: s.name,
-        is_bot: s.is_bot,
-        captures: s.captures,
-        finished: st.pawns[s.color].filter((p) => p === 56).length,
-      }));
-      return {
-        started: st.started,
-        winner: st.winner,
-        win_reason: st.win_reason,
-        turn_color: cur ? cur.color : "red",
-        turn_name: cur ? cur.name : "",
-        turn_is_bot: Boolean(cur && cur.is_bot),
-        is_your_turn: Boolean(cur && !cur.is_bot),
-        is_host: true,
-        viewer_color: "red",
-        phase: st.phase,
-        dice: st.dice,
-        roll_seq: st.rollSeq,
-        last_rolled_dice: st.lastRolledDice,
-        last_rolled_by: st.lastRolledBy,
-        pending_task: st.pendingTask,
-        legal_pawns: cur && !cur.is_bot && st.phase === "move" && st.dice ? legalPawns(cur.color, st.dice) : [],
-        pawns: clonePawns(st.pawns),
-        seats: seatsOut,
-        log: st.log.slice(-6),
-      };
-    };
-    const doMove = (col, pawnIdx) => {
-      const oldP = st.pawns[col][pawnIdx];
-      const newP = oldP === -1 ? 0 : oldP + st.dice;
-      st.pawns[col][pawnIdx] = newP;
-      let cap = false;
-      if (newP >= 0 && newP <= 50) {
-        const gidx = (START_IDX[col] + newP) % 52;
-        if (!SAFE_CELLS.has(gidx)) {
-          for (const other of st.seats) {
-            if (other.color === col) continue;
-            st.pawns[other.color].forEach((op, oi) => {
-              if (op >= 0 && op <= 50 && ((START_IDX[other.color] + op) % 52) === gidx) {
-                st.pawns[other.color][oi] = -1;
-                cap = true;
-                st.seats[st.turnIdx].captures += 1;
-              }
-            });
-          }
-        }
-      }
-      const seat = st.seats[st.turnIdx];
-      if (st.pawns[col].every((p) => p === 56)) {
-        st.winner = col;
-        st.win_reason = `${seat.name} (${seat.color_name}) mind a 4 bábuval célba ért!`;
-        st.log.push({ text: st.win_reason, kind: "good" });
-        return;
-      }
-      if (st.dice === 6 || cap) {
-        st.phase = "roll";
-        st.dice = null;
-        st.log.push({ text: `${seat.name} (${seat.dice === 6 ? "6-os" : "kiütés"}!) újra dobhat!`, kind: "good" });
-      } else {
-        st.log.push({ text: `${seat.name} lépett (${st.dice}).`, kind: "info" });
-        advanceTurn();
-      }
-    };
-    return {
-      snap,
-      async handle(url, body) {
-        const parts = url.split("?")[0].split("/").filter(Boolean);
-        const act = parts[3];
-        if (act === "state") return { ok: true, state: snap() };
-        if (act === "add_bot") {
-          if (st.seats.length >= 4) throw new Error("A szoba megtelt.");
-          const col = COLOR_ORDER[st.seats.length];
-          const bn = st.seats.filter((s) => s.is_bot).length + 1;
-          st.seats.push({ color: col, color_name: COLOR_NAMES[col], name: `Bot ${bn}`, token: `BOT_${bn}`, is_bot: true, captures: 0 });
-          return { ok: true, state: snap() };
-        }
-        if (act === "start") {
-          if (st.seats.length < 2) throw new Error("Adj hozzá legalább 1 Botot!");
-          st.started = true; st.phase = "roll"; st.turnIdx = 0;
-          return { ok: true, state: snap() };
-        }
-        if (act === "rematch") {
-          for (const c of COLOR_ORDER) { st.pawns[c] = [-1, -1, -1, -1]; st.wrongStreak[c] = 0; }
-          st.seats.forEach((s) => { s.captures = 0; });
-          st.winner = null; st.win_reason = ""; st.started = true; st.turnIdx = 0; st.phase = "roll"; st.dice = null;
-          return { ok: true, state: snap() };
-        }
-        if (act === "roll") {
-          const seat = st.seats[st.turnIdx];
-          const d = 1 + Math.floor(Math.random() * 6);
-          st.dice = d; st.rollSeq += 1; st.lastRolledDice = d; st.lastRolledBy = seat.name;
-          st.pendingTask = await app.drawTask("mixed", st.lastTaskId);
-          st.lastTaskId = st.pendingTask.id;
-          st.phase = "task";
-          st.log.push({ text: `${seat.name} dobott: ${d} — feladat megoldása szükséges.`, kind: "info" });
-          return { ok: true, state: snap() };
-        }
-        if (act === "submit_task") {
-          const seat = st.seats[st.turnIdx];
-          const tid = st.pendingTask.id;
-          const res = await app.checkTask(tid, body.submission);
-          st.pendingTask = null;
-          if (!res.correct) {
-            st.wrongStreak[seat.color] += 1;
-            const msg = `${seat.name} elrontotta (${st.wrongStreak[seat.color]}. hiba), nem léphet.`;
-            st.log.push({ text: msg, kind: "bad" });
-            advanceTurn();
-            return { ok: true, correct: false, explanation: res.explanation, message: msg, state: snap() };
-          }
-          st.wrongStreak[seat.color] = 0;
-          const leg = legalPawns(seat.color, st.dice);
-          if (!leg.length) {
-            const msg = `${seat.name} megoldotta, de a(z) ${st.dice}-ossal nincs léphető bábu.`;
-            st.log.push({ text: msg, kind: "info" });
-            advanceTurn();
-            return { ok: true, correct: true, auto_passed: true, explanation: res.explanation, message: msg, state: snap() };
-          }
-          st.phase = "move";
-          return { ok: true, correct: true, explanation: res.explanation, legal_pawns: leg, state: snap() };
-        }
-        if (act === "move") {
-          const seat = st.seats[st.turnIdx];
-          doMove(seat.color, body.pawn);
-          return { ok: true, state: snap() };
-        }
-        if (act === "bot_step") {
-          const seat = st.seats[st.turnIdx];
-          if (!seat || !seat.is_bot || st.winner) return { ok: true, state: snap() };
-          if (st.phase === "roll") {
-            const d = 1 + Math.floor(Math.random() * 6);
-            st.dice = d; st.rollSeq += 1; st.lastRolledDice = d; st.lastRolledBy = seat.name;
-            const leg = legalPawns(seat.color, d);
-            if (!leg.length) {
-              st.log.push({ text: `${seat.name} dobott: ${d} (nincs lépés).`, kind: "info" });
-              advanceTurn();
-            } else {
-              st.phase = "move";
-              st.log.push({ text: `${seat.name} dobott: ${d}`, kind: "info" });
-            }
-          } else if (st.phase === "move") {
-            const leg = legalPawns(seat.color, st.dice);
-            if (leg.length) doMove(seat.color, leg[Math.floor(Math.random() * leg.length)]);
-            else advanceTurn();
-          }
-          return { ok: true, state: snap() };
-        }
-        return { ok: true, state: snap() };
-      },
-    };
-  }
 
   async function api(url, body = null) {
-    if (localEngine) return await localEngine.handle(url, body);
     const opts = body
       ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }
       : { method: "GET" };
@@ -285,10 +92,6 @@ window.LudoGame = (() => {
   function start(opts, appHooks) {
     stop();
     app = appHooks;
-    if (opts && opts.isLocal) {
-      localEngine = makeLocalEngine(opts.hostName);
-      opts = { code: "HELYI", token: "LOCAL_HOST", state: localEngine.snap() };
-    }
     session = {
       code: opts.code,
       token: opts.token,
@@ -330,10 +133,6 @@ window.LudoGame = (() => {
     animLoop(performance.now());
   }
 
-  function startLocal(hostName, appHooks) {
-    start({ isLocal: true, hostName }, appHooks);
-  }
-
   function stop() {
     if (!session) return;
     if (session.es) session.es.close();
@@ -344,11 +143,10 @@ window.LudoGame = (() => {
     const cv = document.getElementById("ludo-canvas");
     if (cv) cv.onclick = null;
     session = null;
-    localEngine = null;
   }
 
   function connectLive() {
-    if (!session || localEngine) return;
+    if (!session) return;
     const url = `/api/ludo/${session.code}/events?token=${encodeURIComponent(session.token)}`;
     try {
       const es = new EventSource(url);
@@ -982,5 +780,5 @@ window.LudoGame = (() => {
     }
   }
 
-  return { start, startLocal, stop };
+  return { start, stop };
 })();

@@ -227,7 +227,6 @@ class TestServerManagerAndAPI(unittest.TestCase):
         for fname in (
             "index.html",
             "style.css",
-            "tasks_bundle.js",
             "circuit_svg.js",
             "winter_gfx.js",
             "chess_local.js",
@@ -243,6 +242,7 @@ class TestServerManagerAndAPI(unittest.TestCase):
             "machinegg_game.js",
             "factory_game.js",
             "colony_game.js",
+            "logistics_game.js",
             "app.js",
         ):
             p = os.path.join(server.STATIC_DIR, fname)
