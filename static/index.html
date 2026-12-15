@@ -187,6 +187,15 @@
         </div>
         <span class="btn good full">Belépés</span>
       </button>
+
+      <button type="button" class="menu-card" data-pick="openfront">
+        <div>
+          <div class="tag-row"><span class="tag green">Egyjátékos</span><span class="tag red">Területhódítás & Atom</span></div>
+          <h2>Téli Front: Birodalom & Hódítás</h2>
+          <p>Válassz fővárost, hódíts kontinenseket, építs Várost, Kikötőt, Erődöt, SAM-et, Silót és küldj kereskedőhajókat vagy atomcsapást!</p>
+        </div>
+        <span class="btn bad full">Belépés</span>
+      </button>
     </main>
 
     <!-- 2. BEÁLLÍTÁSOK & ÚTMUTATÓ -->
@@ -839,6 +848,50 @@
         </div>
       </div>
     </section>
+
+    <!-- 19. TÉLI FRONT: BIRODALOM & HÓDÍTÁS (OPENFRONT) -->
+    <section id="openfront-view" class="game-screen hidden">
+      <div class="game-header">
+        <div style="display:flex; align-items:center; gap:7px; flex-wrap:wrap;">
+          <span class="pill" id="of-land">Terület: 0.0% / 80%</span>
+          <span class="pill" id="of-troops">Sereg: 450 / 1200</span>
+          <span class="pill" id="of-gold">Arany: 480</span>
+          <span class="badge" id="of-rivals">Ellenfelek: 7</span>
+          <div style="display:flex; align-items:center; gap:4px; font-size:12px;">
+            <span>Támadás:</span>
+            <input type="range" id="of-ratio-slider" min="15" max="80" step="5" value="35" style="width:74px;">
+            <b id="of-ratio-val">35%</b>
+          </div>
+          <div style="display:flex; gap:4px;">
+            <button type="button" id="of-spd-0" class="btn sm">||</button>
+            <button type="button" id="of-spd-1" class="btn good sm">1x</button>
+            <button type="button" id="of-spd-2" class="btn sm">2x</button>
+          </div>
+          <button type="button" id="of-autospawn-btn" class="btn good sm">Gyors indítás</button>
+          <button type="button" id="of-bonus-btn" class="btn warn sm">+Ellátmány (Feladat)</button>
+        </div>
+        <div style="display:flex; gap:6px;">
+          <button type="button" class="btn warn sm btn-help" data-help="openfront">Segítség</button>
+          <button type="button" id="of-restart" class="btn primary sm">Új térkép</button>
+          <button type="button" class="btn sm btn-back-menu">Főmenü</button>
+        </div>
+      </div>
+
+      <div id="of-win-box" class="hidden" style="padding:8px 14px; border-radius:12px; background:rgba(34,197,94,0.22); border:2px solid var(--good); display:flex; align-items:center; justify-content:space-between; gap:10px; flex-shrink:0;">
+        <strong id="of-win-text">GYŐZELEM!</strong>
+      </div>
+
+      <div class="split-screen">
+        <div class="arena-shell"><canvas id="of-canvas" width="1160" height="660"></canvas></div>
+        <aside class="ty-side">
+          <div id="of-side" class="ty-shop-list"></div>
+        </aside>
+      </div>
+
+      <div class="controls-strip">
+        <span><b style="color:#38bdf8;">Irányítás:</b> <b>Bal-kattintás</b> Hódít / Épít / Rakétát lő | <b>Jobb-egérhúzás</b> / <kbd>WASD</kbd> Térkép mozgatás | <b>Görgő</b> Zoom | <kbd>Q</kbd> Hódítás mód | <kbd>Space</kbd> Szünet</span>
+      </div>
+    </section>
   </div>
 
   <!-- SHARED TASK MODAL -->
@@ -912,6 +965,7 @@
   <script src="./factory_game.js"></script>
   <script src="./colony_game.js"></script>
   <script src="./logistics_game.js"></script>
+  <script src="./openfront_game.js"></script>
   <script src="./app.js"></script>
 </body>
 </html>

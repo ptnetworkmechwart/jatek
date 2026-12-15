@@ -40,6 +40,7 @@
         `<div class="help-sec"><h4>3D Automatizált Gyárváros</h4>Építs 3D futószalag-hálózatot, fúrókat, kohókat, elosztókat és 2 bemenetes összeszerelőket komplex gyártási láncokkal a Rakéta kilövéséig!</div>` +
         `<div class="help-sec"><h4>3D Téli Város & Citadella</h4>Városépítő és túlélő stratégia: oszd be a lakosokat, fűtsd a kerületeket -55°C hóviharokban, kutass technológiát és építs 4 Citadellát!</div>` +
         `<div class="help-sec"><h4>Logisztika & Úthálózat Mester</h4>Építs kétsávos aszfaltutakat és hidakat, kösd össze a Bányákat -> Kohót -> Gépgyárat -> Export Terminált, láss el mindent MW energiával, és kattints a kamionokra az útvonalukhoz!</div>` +
+        `<div class="help-sec"><h4>Téli Front: Birodalom & Hódítás</h4>Valós idejű területhódítás, tengeri kereskedelem, kikötők, erődök, légvédelem (SAM), atomfegyverek (MIRV) és szövetségek 8 birodalommal!</div>` +
         `<div class="help-sec"><h4>Gyakorló</h4>Időkorlát és büntetés nélküli gyakorlás a kiválasztott évfolyamon belül, azonnali magyarázattal és súgóval.</div>` +
         `</div>`,
     },
@@ -262,6 +263,20 @@
         `Kattints egy kamionra az útvonala megtekintéséhez | Jobb-egérhúzás / <kbd>WASD</kbd>: Térkép | Görgő: Zoom | <kbd>1-6</kbd> Eszközök | <kbd>Space</kbd> Szünet</div>` +
         `<div class="help-sec full"><h4>Büntetés hibás válasznál</h4>` +
         `Az erőművek, haladó üzemek, forgalmi fejlesztések és bónuszszerződések feladathoz kötöttek. <b>1-3+ hiba:</b> -10% / -20% / -35% Tőke és átmeneti hálózati zavar!</div>` +
+        `</div>`,
+    },
+    openfront: {
+      title: "Téli Front: Birodalom & Hódítás - Útmutató",
+      guide:
+        `<div class="help-grid">` +
+        `<div class="help-sec"><h4>Hódítás & Gazdaság</h4>` +
+        `<ul><li><b>1. Indulás:</b> Kattints egy zöld mezőre a fővárosod lerakásához!</li>` +
+        `<li><b>2. Terjeszkedés:</b> Állítsd a csúszkán a Támadási Arányt (pl. 35%), és kattints semleges vagy ellenséges földre! Ha kikötőt építesz a partra, tengerentúli partraszállás is indul!</li>` +
+        `<li><b>3. Épületek & Atomháború:</b> Építs Várost (+450 max sereg), Kikötőt (kereskedőhajók), Erődítményt (+80% védelem), SAM Légvédelmet (atomelfogás) és Rakétasilót (Atombomba, Hidrogénbomba, MIRV)!</li></ul></div>` +
+        `<div class="help-sec"><h4>Irányítás & Cél</h4>` +
+        `Bal-kattintás: Támadás / Építés / Atomcsapás | Jobb-húzás / <kbd>WASD</kbd>: Kamera | Görgő: Zoom | Cél: <b>80% terület</b> vagy az összes ellenfél legyőzése!</div>` +
+        `<div class="help-sec full"><h4>Büntetés hibás válasznál</h4>` +
+        `Minden épület, hadiflotta, rakéta, szövetség és ellátmány-kérés feladathoz kötött. <b>1-3+ hiba:</b> -12% / -24% / -38% Arany és csapatveszteség!</div>` +
         `</div>`,
     },
   };
@@ -592,11 +607,12 @@
     FactoryGame.stop();
     ColonyGame.stop();
     LogisticsGame.stop();
+    OpenFrontGame.stop();
     closeTaskModal(true);
     closeHelpModal();
     document.body.classList.toggle("in-game", isGameScreen);
     if (isGameScreen) blurActive();
-    for (const id of ["grade-view", "menu-view", "setup-view", "chess-view", "brawl-view", "obby-view", "tycoon-view", "td-view", "practice-view", "connect4-view", "coop-view", "soccer-view", "f1-view", "ludo-view", "teacher-view", "machinegg-view", "factory-view", "colony-view", "logistics-view"]) {
+    for (const id of ["grade-view", "menu-view", "setup-view", "chess-view", "brawl-view", "obby-view", "tycoon-view", "td-view", "practice-view", "connect4-view", "coop-view", "soccer-view", "f1-view", "ludo-view", "teacher-view", "machinegg-view", "factory-view", "colony-view", "logistics-view", "openfront-view"]) {
       $(id).classList.toggle("hidden", id !== viewId);
     }
     $("btn-change-grade").classList.toggle("hidden", viewId === "grade-view" || viewId === "teacher-view" || isGameScreen);
@@ -910,6 +926,9 @@
     } else if (pick === "logistics") {
       showView("logistics-view", true);
       LogisticsGame.start({}, appHooks);
+    } else if (pick === "openfront") {
+      showView("openfront-view", true);
+      OpenFrontGame.start({}, appHooks);
     } else {
       showView("practice-view", false);
       drawPracticeTask();
@@ -939,6 +958,7 @@
   $("fac-restart").onclick = () => FactoryGame.start({}, appHooks);
   $("col-restart").onclick = () => ColonyGame.start({}, appHooks);
   $("log-restart").onclick = () => LogisticsGame.start({}, appHooks);
+  $("of-restart").onclick = () => OpenFrontGame.start({}, appHooks);
 
   // ---------- PRACTICE MODE ----------
   $("btn-prac-next").onclick = drawPracticeTask;

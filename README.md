@@ -27,6 +27,7 @@ A projekt tartalmazza a `static/tasks_bundle.js` statikus feladatmotort és a gy
   - 3D Automatizált Gyárváros (szalagok, fúrók, kohók, összeszerelők, rakétaprojekt)
   - 3D Téli Város & Citadella (túlélő városépítő, munkásbeosztás, hőzónák)
   - Logisztika & Úthálózat Mester (úthálózat, bányák, kohó, gépgyár, kamion-útvonalak, MW energia)
+  - Téli Front: Birodalom & Hódítás (valós idejű területhódítás, kikötők, hajók, atomfegyverek, SAM, szövetségek)
   - Szabad Feladatgyakorló (súgóval és részletes magyarázattal)
 
 ## Gyors Indítás

@@ -244,6 +244,7 @@ class TestServerManagerAndAPI(unittest.TestCase):
             "factory_game.js",
             "colony_game.js",
             "logistics_game.js",
+            "openfront_game.js",
             "app.js",
         ):
             p = os.path.join(server.STATIC_DIR, fname)
