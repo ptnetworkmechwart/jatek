@@ -11,6 +11,26 @@ from typing import Any
 LEADERBOARD_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "leaderboard.json")
 _LOCK = threading.RLock()
 
+GRADE_9_ROSTER: list[str] = [
+    "Ács Kristóf",
+    "Baranyai Kornél",
+    "Csabai Botond László",
+    "Császi Ében József",
+    "Daróczi Noel István",
+    "Demeter Csongor",
+    "Erdei Dávid",
+    "Fareeq-Szabó Erik",
+    "Gavallér Nándor",
+    "Gavallér Tibor",
+    "Grecu Mark Dominique",
+    "Győri Gábor",
+    "Husi Attila Gábor",
+    "Juhász Péter",
+    "Kiss Balázs Ádám",
+    "Kocsárdi Patrik",
+    "Komlósi Ádám",
+]
+
 GRADE_11_ROSTER: list[str] = [
     "Bácsik Zsombor",
     "Bartha Norbert",
@@ -229,6 +249,7 @@ def get_leaderboard(grade: str = "11") -> dict[str, Any]:
         return {
             "ok": True,
             "grade": g,
+            "roster9": list(GRADE_9_ROSTER),
             "roster11": list(GRADE_11_ROSTER),
             "games": list(GAME_CATALOG),
             "records": copied,

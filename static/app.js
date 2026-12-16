@@ -281,6 +281,14 @@
     },
   };
 
+  const GRADE_9_DEFAULT_ROSTER = [
+    "Ács Kristóf", "Baranyai Kornél", "Csabai Botond László", "Császi Ében József",
+    "Daróczi Noel István", "Demeter Csongor", "Erdei Dávid", "Fareeq-Szabó Erik",
+    "Gavallér Nándor", "Gavallér Tibor", "Grecu Mark Dominique", "Győri Gábor",
+    "Husi Attila Gábor", "Juhász Péter", "Kiss Balázs Ádám", "Kocsárdi Patrik",
+    "Komlósi Ádám",
+  ];
+
   const GRADE_11_DEFAULT_ROSTER = [
     "Bácsik Zsombor", "Bartha Norbert", "Biró-Zsirnameczki Ádám", "Bognár Zsolt Balázs",
     "Boros Barnabás", "Boros Máté Levente", "Csik Patrik", "Főczin Bence",
@@ -290,6 +298,12 @@
     "Szabó Zsolt", "Sztancs Ármin", "Tarcsai Imre Zsolt", "Tóth Balázs Zsolt",
     "Tóth Martin Kristóf", "Vágó Péter", "Vinkler Lajos Szabolcs", "Zsiros Gergő Dávid",
   ];
+
+  function getRosterForGrade(grade, apiData = null) {
+    if (grade === "9") return (apiData && apiData.roster9) || GRADE_9_DEFAULT_ROSTER;
+    if (grade === "11") return (apiData && apiData.roster11) || GRADE_11_DEFAULT_ROSTER;
+    return null;
+  }
 
   const GAME_META_LIST = [
     { key: "obby",      name: "Téli Akadálypálya (3D)",        kind: "completion", maxProg: 6,     unit: "szint" },
@@ -850,7 +864,8 @@
     if (!grid) return;
     grid.innerHTML = "";
     const q = filterText.trim().toLowerCase();
-    const list = GRADE_11_DEFAULT_ROSTER.filter((n) => !q || n.toLowerCase().includes(q));
+    const base = getRosterForGrade(state.grade) || [];
+    const list = base.filter((n) => !q || n.toLowerCase().includes(q));
     if (!list.length) {
       grid.innerHTML = `<div class="sub">Nincs találat erre a névre.</div>`;
       return;
@@ -877,22 +892,26 @@
   }
 
   function openStudentLogin(forceAsk = true) {
-    const is11 = state.grade === "11";
+    const roster = getRosterForGrade(state.grade);
+    const hasRoster = Array.isArray(roster) && roster.length > 0;
     const gm = GRADE_META[state.grade] || GRADE_META["9"];
     $("login-title").textContent = `${gm.label} — Tanulói belépés`;
-    $("login-roster-wrap").classList.toggle("hidden", !is11);
-    $("login-custom-form").classList.toggle("hidden", is11);
+    if ($("login-roster-label")) {
+      $("login-roster-label").textContent = `Keresés a ${gm.label} névsorában (kattints a nevedre):`;
+    }
+    $("login-roster-wrap").classList.toggle("hidden", !hasRoster);
+    $("login-custom-form").classList.toggle("hidden", hasRoster);
     if (!forceAsk) {
       try {
         const saved = window.localStorage.getItem(`fla_student_${state.grade}`) || "";
-        if (saved && (!is11 || GRADE_11_DEFAULT_ROSTER.includes(saved))) {
+        if (saved && (!hasRoster || roster.includes(saved))) {
           state.studentName = saved;
           showView("menu-view", false);
           return;
         }
       } catch {}
     }
-    if (is11) {
+    if (hasRoster) {
       $("login-search").value = "";
       renderRosterButtons("");
       showView("login-view", false);
@@ -944,7 +963,7 @@
     if (window.StaticArenaFallback && window.StaticArenaFallback.getLeaderboard) {
       return window.StaticArenaFallback.getLeaderboard(grade);
     }
-    return { ok: true, grade, roster11: GRADE_11_DEFAULT_ROSTER, games: GAME_META_LIST, records: {} };
+    return { ok: true, grade, roster9: GRADE_9_DEFAULT_ROSTER, roster11: GRADE_11_DEFAULT_ROSTER, games: GAME_META_LIST, records: {} };
   }
 
   function sortGameRows(rows, meta) {
@@ -980,8 +999,9 @@
 
     const data = await fetchLeaderboardData(state.rankGrade);
     const records = data.records || {};
-    const roster = state.rankGrade === "11"
-      ? Array.from(new Set([...(data.roster11 || GRADE_11_DEFAULT_ROSTER), ...Object.keys(records)]))
+    const baseRoster = getRosterForGrade(state.rankGrade, data);
+    const roster = baseRoster
+      ? Array.from(new Set([...baseRoster, ...Object.keys(records)]))
       : Object.keys(records).sort((a, b) => a.localeCompare(b, "hu"));
 
     const wrap = $("rk-table-wrap");

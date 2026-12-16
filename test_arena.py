@@ -341,6 +341,9 @@ class TestTeacherConfig(unittest.TestCase):
 class TestLeaderboard(unittest.TestCase):
     def test_grade11_roster_and_best_score_rules(self) -> None:
         import leaderboard
+        self.assertEqual(len(leaderboard.GRADE_9_ROSTER), 17)
+        self.assertIn("Ács Kristóf", leaderboard.GRADE_9_ROSTER)
+        self.assertIn("Komlósi Ádám", leaderboard.GRADE_9_ROSTER)
         self.assertEqual(len(leaderboard.GRADE_11_ROSTER), 28)
         self.assertIn("Bácsik Zsombor", leaderboard.GRADE_11_ROSTER)
         self.assertIn("Zsiros Gergő Dávid", leaderboard.GRADE_11_ROSTER)

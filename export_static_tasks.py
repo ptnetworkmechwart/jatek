@@ -35,6 +35,7 @@ def build_bundle() -> str:
         "tasksByGrade": public_by_grade,
         "topicMeta": tasks_data.TEACHER_TOPIC_META,
         "categoryHints": tasks_data.CATEGORY_HINTS,
+        "roster9": leaderboard.GRADE_9_ROSTER,
         "roster11": leaderboard.GRADE_11_ROSTER,
         "gameCatalog": leaderboard.GAME_CATALOG,
         "answersB64": base64.b64encode(
@@ -257,7 +258,7 @@ window.StaticArenaFallback = (() => {{
   function getLeaderboard(grade = "11") {{
     const g = (grade === "9" || grade === "11" || grade === "12") ? grade : "11";
     const db = loadLb();
-    return {{ ok: true, grade: g, roster11: BUNDLE.roster11 || [], games: BUNDLE.gameCatalog || [], records: db[g] || {{}} }};
+    return {{ ok: true, grade: g, roster9: BUNDLE.roster9 || [], roster11: BUNDLE.roster11 || [], games: BUNDLE.gameCatalog || [], records: db[g] || {{}} }};
   }}
 
   function submitScore(payload) {{
