@@ -338,5 +338,57 @@ class TestTeacherConfig(unittest.TestCase):
             tasks_data.set_teacher_config(orig, persist=False)
 
 
+class TestLeaderboard(unittest.TestCase):
+    def test_grade11_roster_and_best_score_rules(self) -> None:
+        import leaderboard
+        self.assertEqual(len(leaderboard.GRADE_11_ROSTER), 28)
+        self.assertIn("Bácsik Zsombor", leaderboard.GRADE_11_ROSTER)
+        self.assertIn("Zsiros Gergő Dávid", leaderboard.GRADE_11_ROSTER)
+
+        orig = leaderboard.get_leaderboard("11")["records"]
+        try:
+            leaderboard.clear_leaderboard("11", persist=False)
+            # Partial progress recorded
+            leaderboard.submit_score({
+                "grade": "11", "name": "Kiss Ádám", "game": "obby",
+                "won": False, "progress": 3, "progressMax": 6,
+                "durationSec": 120, "tasksSolved": 5, "summary": "3 / 6 szint · 2 p 00 mp",
+            }, persist=False)
+            # Win beats partial even if duration is longer
+            leaderboard.submit_score({
+                "grade": "11", "name": "Kiss Ádám", "game": "obby",
+                "won": True, "progress": 6, "progressMax": 6,
+                "durationSec": 260, "tasksSolved": 11, "summary": "Végigvíve (6/6 szint) · 4 p 20 mp",
+            }, persist=False)
+            # Faster win beats slower win
+            leaderboard.submit_score({
+                "grade": "11", "name": "Kiss Ádám", "game": "obby",
+                "won": True, "progress": 6, "progressMax": 6,
+                "durationSec": 195, "tasksSolved": 14, "summary": "Végigvíve (6/6 szint) · 3 p 15 mp",
+            }, persist=False)
+            # Slower partial does not overwrite faster win
+            leaderboard.submit_score({
+                "grade": "11", "name": "Kiss Ádám", "game": "obby",
+                "won": False, "progress": 4, "progressMax": 6,
+                "durationSec": 90, "tasksSolved": 2, "summary": "4 / 6 szint",
+            }, persist=False)
+            rec = leaderboard.get_leaderboard("11")["records"]["Kiss Ádám"]["obby"]
+            self.assertTrue(rec["won"])
+            self.assertEqual(rec["durationSec"], 195.0)
+            self.assertEqual(rec["tasksSolved"], 14)
+
+            # Win-accumulation game (chess)
+            leaderboard.submit_score({"grade": "11", "name": "Csik Patrik", "game": "chess", "won": True, "isResult": True, "durationSec": 85}, persist=False)
+            leaderboard.submit_score({"grade": "11", "name": "Csik Patrik", "game": "chess", "won": True, "isResult": True, "durationSec": 72}, persist=False)
+            crec = leaderboard.get_leaderboard("11")["records"]["Csik Patrik"]["chess"]
+            self.assertEqual(crec["wins"], 2)
+            self.assertEqual(crec["durationSec"], 72.0)
+        finally:
+            leaderboard.clear_leaderboard("11", persist=False)
+            for stu, gm_map in orig.items():
+                for _, r in gm_map.items():
+                    leaderboard.submit_score(r, persist=False)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

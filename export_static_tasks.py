@@ -9,6 +9,7 @@ import hashlib
 import json
 import os
 
+import leaderboard
 import tasks_data
 
 OUT_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static", "tasks_bundle.js")
@@ -34,6 +35,8 @@ def build_bundle() -> str:
         "tasksByGrade": public_by_grade,
         "topicMeta": tasks_data.TEACHER_TOPIC_META,
         "categoryHints": tasks_data.CATEGORY_HINTS,
+        "roster11": leaderboard.GRADE_11_ROSTER,
+        "gameCatalog": leaderboard.GAME_CATALOG,
         "answersB64": base64.b64encode(
             json.dumps(answers_by_id, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
         ).decode("ascii"),
@@ -46,6 +49,7 @@ def build_bundle() -> str:
 window.StaticArenaFallback = (() => {{
   const BUNDLE = {encoded_json};
   const LS_KEY = "fizika_arena_teacher_cfg_v1";
+  const LS_LB_KEY = "fizika_arena_leaderboard_v1";
 
   let decodedAnswers = null;
   function getAnswers() {{
@@ -213,7 +217,124 @@ window.StaticArenaFallback = (() => {{
     return {{ ok: true, correct: ok, explanation: ok ? `Helyes! ${{rec.explanation}}` : rec.explanation }};
   }}
 
-  return {{ drawTask, checkTask, teacherLogin, saveTeacherConfig }};
+  function loadLb() {{
+    const base = {{ "9": {{}}, "11": {{}}, "12": {{}} }};
+    try {{
+      const raw = window.localStorage && window.localStorage.getItem(LS_LB_KEY);
+      if (!raw) return base;
+      const p = JSON.parse(raw);
+      for (const gr of ["9", "11", "12"]) {{
+        if (p && typeof p[gr] === "object" && p[gr]) base[gr] = p[gr];
+      }}
+    }} catch {{}}
+    return base;
+  }}
+
+  function saveLb(db) {{
+    try {{
+      if (window.localStorage) window.localStorage.setItem(LS_LB_KEY, JSON.stringify(db));
+    }} catch {{}}
+  }}
+
+  function fmtDur(sec) {{
+    const s = Math.max(0, Math.round(sec || 0));
+    const m = Math.floor(s / 60), r = s % 60;
+    return m === 0 ? `${{r}} mp` : `${{m}} p ${{String(r).padStart(2, "0")}} mp`;
+  }}
+
+  function isBetterCompletion(n, o) {{
+    if (Boolean(n.won) !== Boolean(o.won)) return Boolean(n.won);
+    if (n.won && o.won) {{
+      const nt = n.durationSec || 999999, ot = o.durationSec || 999999;
+      if (nt !== ot) return nt < ot;
+      return (n.scoreNum || 0) > (o.scoreNum || 0);
+    }}
+    if ((n.progress || 0) !== (o.progress || 0)) return (n.progress || 0) > (o.progress || 0);
+    if ((n.scoreNum || 0) !== (o.scoreNum || 0)) return (n.scoreNum || 0) > (o.scoreNum || 0);
+    return (n.durationSec || 0) > (o.durationSec || 0);
+  }}
+
+  function getLeaderboard(grade = "11") {{
+    const g = (grade === "9" || grade === "11" || grade === "12") ? grade : "11";
+    const db = loadLb();
+    return {{ ok: true, grade: g, roster11: BUNDLE.roster11 || [], games: BUNDLE.gameCatalog || [], records: db[g] || {{}} }};
+  }}
+
+  function submitScore(payload) {{
+    const g = (payload.grade === "9" || payload.grade === "11" || payload.grade === "12") ? payload.grade : "9";
+    const name = String(payload.name || "").trim().slice(0, 60);
+    const game = String(payload.game || "").trim();
+    const meta = (BUNDLE.gameCatalog || []).find((x) => x.key === game);
+    if (!name || !meta) return {{ ok: false, error: "Hiányzó tanulónév vagy játék." }};
+    const db = loadLb();
+    const gMap = db[g] || (db[g] = {{}});
+    const stuMap = gMap[name] || (gMap[name] = {{}});
+    const old = stuMap[game] || null;
+    const won = Boolean(payload.won);
+    const dur = Math.max(0, Math.round((Number(payload.durationSec) || 0) * 10) / 10);
+    const prog = Number(payload.progress) || 0;
+    const progMax = Number(payload.progressMax) || meta.maxProg || 0;
+    const sNum = Math.round((Number(payload.scoreNum) || 0) * 10) / 10;
+    const tSol = Math.max(0, Math.floor(Number(payload.tasksSolved) || 0));
+    const sum = String(payload.summary || "").trim().slice(0, 120);
+    const rec = {{
+      grade: g, name, game, won, progress: prog, progressMax: progMax,
+      durationSec: dur, scoreNum: sNum, tasksSolved: tSol,
+      wins: won ? 1 : 0, plays: 1, summary: sum, updatedAt: Math.floor(Date.now() / 1000),
+    }};
+    if (!old) {{
+      stuMap[game] = rec;
+    }} else if (meta.kind === "wins") {{
+      const m = {{ ...old }};
+      m.plays = (old.plays || 0) + (payload.isResult ? 1 : 0);
+      if (won) {{
+        m.wins = (old.wins || 0) + 1; m.won = true;
+        if (dur > 0 && (!old.won || dur < (old.durationSec || 999999))) m.durationSec = dur;
+      }}
+      m.tasksSolved = Math.max(old.tasksSolved || 0, tSol);
+      m.scoreNum = Math.max(old.scoreNum || 0, sNum);
+      m.summary = `${{m.wins}} győzelem` + (m.wins > 0 && m.durationSec > 0 ? ` · legjobb: ${{fmtDur(m.durationSec)}}` : "");
+      m.updatedAt = rec.updatedAt;
+      stuMap[game] = m;
+    }} else if (meta.kind === "practice") {{
+      const m = {{ ...old, won: false }};
+      m.progress = Math.max(old.progress || 0, prog);
+      m.scoreNum = Math.max(old.scoreNum || 0, sNum);
+      m.tasksSolved = Math.max(old.tasksSolved || 0, tSol);
+      m.durationSec = Math.max(old.durationSec || 0, dur);
+      if (sum) m.summary = sum;
+      m.updatedAt = rec.updatedAt;
+      stuMap[game] = m;
+    }} else if (meta.kind === "points") {{
+      const m = {{ ...old, won: Boolean(old.won || won) }};
+      if (sNum > (old.scoreNum || 0) || (sNum === (old.scoreNum || 0) && prog > (old.progress || 0)) || (won && !old.won)) {{
+        m.scoreNum = sNum; m.progress = Math.max(old.progress || 0, prog); m.durationSec = dur;
+        if (sum) m.summary = sum;
+      }}
+      m.tasksSolved = Math.max(old.tasksSolved || 0, tSol);
+      m.updatedAt = rec.updatedAt;
+      stuMap[game] = m;
+    }} else {{
+      const best = isBetterCompletion(rec, old) ? {{ ...rec }} : {{ ...old }};
+      best.tasksSolved = Math.max(old.tasksSolved || 0, tSol);
+      best.plays = (old.plays || 1) + (won ? 1 : 0);
+      stuMap[game] = best;
+    }}
+    saveLb(db);
+    return {{ ok: true, record: stuMap[game] }};
+  }}
+
+  async function clearLeaderboard(pw, grade = null) {{
+    const h = await sha256Hex(String(pw || ""));
+    if (h !== BUNDLE.teacherHash) throw new Error("Hibás tanári jelszó.");
+    const db = loadLb();
+    if (grade === "9" || grade === "11" || grade === "12") db[grade] = {{}};
+    else {{ db["9"] = {{}}; db["11"] = {{}}; db["12"] = {{}}; }}
+    saveLb(db);
+    return getLeaderboard(grade || "11");
+  }}
+
+  return {{ drawTask, checkTask, teacherLogin, saveTeacherConfig, getLeaderboard, submitScore, clearLeaderboard }};
 }})();
 """
     return js

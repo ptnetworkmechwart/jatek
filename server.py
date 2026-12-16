@@ -22,6 +22,7 @@ from urllib.parse import parse_qs, urlparse
 
 from brawl_engine import BRAWLERS, MAP_OPTIONS, BrawlGame
 from chess_engine import ChessGame
+import leaderboard
 import ludo_engine
 import tasks_data
 
@@ -542,6 +543,12 @@ class AppHandler(BaseHTTPRequestHandler):
             )
             return
 
+        if path == "/api/leaderboard":
+            qs = parse_qs(parsed.query)
+            grade = (qs.get("grade") or ["11"])[0]
+            self._send_json(200, leaderboard.get_leaderboard(grade))
+            return
+
         if path == "/api/practice/draw":
             qs = parse_qs(parsed.query)
             topic = (qs.get("topic") or ["mixed"])[0]
@@ -677,6 +684,21 @@ class AppHandler(BaseHTTPRequestHandler):
         if path == "/api/practice/check":
             ok, expl = tasks_data.check_task_answer(str(body.get("task_id") or ""), body.get("submission"))
             self._send_json(200, {"ok": True, "correct": ok, "explanation": expl})
+            return
+
+        if path == "/api/leaderboard/submit":
+            res = leaderboard.submit_score(body, persist=True)
+            self._send_json(200 if res.get("ok") else 400, res)
+            return
+
+        if path == "/api/leaderboard/reset":
+            pw = str(body.get("password") or "")
+            if pw != tasks_data.TEACHER_PASSWORD:
+                self._send_json(401, {"ok": False, "error": "Hibás tanári jelszó!"})
+                return
+            gr = body.get("grade")
+            leaderboard.clear_leaderboard(str(gr) if gr in ("9", "11", "12") else None, persist=True)
+            self._send_json(200, {"ok": True, **leaderboard.get_leaderboard(str(gr or "11"))})
             return
 
         if path == "/api/teacher/login":

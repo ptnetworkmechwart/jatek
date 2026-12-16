@@ -6,3 +6,4 @@ __pycache__/
 tunnel_url.txt
 *.log
 teacher_config.json
+leaderboard.json

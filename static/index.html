@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Téli Játékportál</title>
-  <link rel="stylesheet" href="./style.css?v=20261215b">
+  <link rel="stylesheet" href="./style.css?v=20261216a">
 </head>
 <body>
   <div class="wrap">
@@ -14,7 +14,9 @@
         <div><h1 id="topbar-title">Válassz évfolyamot</h1></div>
       </div>
       <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
-        <button type="button" id="btn-change-grade" class="btn primary sm hidden">9. osztály - Váltás</button>
+        <button type="button" id="btn-student" class="btn good sm hidden">Tanuló</button>
+        <button type="button" id="btn-leaderboard" class="btn primary sm">Ranglista</button>
+        <button type="button" id="btn-change-grade" class="btn sm hidden">9. osztály - Váltás</button>
         <button type="button" id="btn-menu-help" class="btn warn sm">Mit kell csinálni?</button>
         <button type="button" id="btn-teacher" class="btn sm">Tanári oldal</button>
         <button type="button" id="btn-mute" class="btn sm">Hang: Be</button>
@@ -50,6 +52,69 @@
         <span class="btn bad full">12. osztály indítása</span>
       </button>
     </main>
+
+    <!-- 0b. TANULÓI BELÉPÉS (NÉVVÁLASZTÓ) -->
+    <section id="login-view" class="setup-shell hidden">
+      <div class="card">
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:10px;">
+          <h2 id="login-title" style="margin:0;">Tanulói belépés</h2>
+          <button type="button" id="login-back-grade" class="btn sm">Évfolyam választása</button>
+        </div>
+        <p class="sub" id="login-sub">Válaszd ki vagy add meg a saját nevedet, hogy minden játék eredménye és ideje a neved alatt jelenjen meg a ranglistán!</p>
+
+        <div id="login-roster-wrap" class="hidden">
+          <label class="fld">
+            <span>Keresés a 11. osztályos névsorban (kattints a nevedre):</span>
+            <input type="text" id="login-search" placeholder="Kezdd el írni a neved..." autocomplete="off">
+          </label>
+          <div id="login-roster-grid" class="roster-grid"></div>
+        </div>
+
+        <form id="login-custom-form" class="hidden" style="display:flex; flex-direction:column; gap:10px; max-width:420px;">
+          <label class="fld">
+            <span>Teljes neved:</span>
+            <input type="text" id="login-name-input" placeholder="Pl. Kis Péter" maxlength="50" required>
+          </label>
+          <button type="submit" class="btn good">Belépés a játékokhoz</button>
+        </form>
+      </div>
+    </section>
+
+    <!-- 0c. RANGLISTA & OSZTÁLYEREDMÉNYEK -->
+    <section id="rank-view" class="setup-shell hidden" style="max-width:1080px;">
+      <div class="card">
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-bottom:12px;">
+          <h2 style="margin:0;">Ranglista — Idők, Szintek és Győzelmek</h2>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button type="button" id="rk-refresh-btn" class="btn sm">Frissítés</button>
+            <button type="button" id="rk-reset-btn" class="btn danger sm">Nullázás (Tanár)</button>
+            <button type="button" id="rk-back-btn" class="btn primary sm">Vissza</button>
+          </div>
+        </div>
+
+        <div class="rk-controls">
+          <label class="fld">
+            <span>Évfolyam</span>
+            <select id="rk-grade">
+              <option value="11">11. osztály (28 fő)</option>
+              <option value="9">9. osztály</option>
+              <option value="12">12. osztály</option>
+            </select>
+          </label>
+          <div style="display:flex; gap:6px;">
+            <button type="button" id="rk-tab-game" class="btn primary sm">Játékonkénti ranglista</button>
+            <button type="button" id="rk-tab-class" class="btn sm">Teljes osztálynévsor</button>
+          </div>
+          <label class="fld" id="rk-game-wrap" style="min-width:240px;">
+            <span>Játék kiválasztása</span>
+            <select id="rk-game"></select>
+          </label>
+        </div>
+
+        <div id="rk-summary-bar" class="sub" style="margin-bottom:8px;"></div>
+        <div id="rk-table-wrap" class="rk-table-wrap"></div>
+      </div>
+    </section>
 
     <!-- 1. FŐMENÜ -->
     <main id="menu-view" class="menu-grid-6 hidden">
@@ -305,7 +370,10 @@
         </div>
 
         <div class="guide-box" id="setup-guide"></div>
-        <button type="button" id="btn-launch-game" class="btn good full" style="font-size:16px; padding:12px;">Indítás</button>
+        <div style="display:flex; gap:10px; flex-wrap:wrap;">
+          <button type="button" id="setup-rank-btn" class="btn primary" style="padding:12px 16px;">Ranglista ehhez a játékhoz</button>
+          <button type="button" id="btn-launch-game" class="btn good" style="flex:1; font-size:16px; padding:12px;">Indítás</button>
+        </div>
       </div>
     </section>
 
@@ -948,24 +1016,24 @@
 
   <div id="toast" class="toast hidden"></div>
 
-  <script src="./tasks_bundle.js?v=20261215b"></script>
-  <script src="./circuit_svg.js?v=20261215b"></script>
-  <script src="./winter_gfx.js?v=20261215b"></script>
-  <script src="./chess_local.js?v=20261215b"></script>
-  <script src="./brawl_local.js?v=20261215b"></script>
-  <script src="./obby_game.js?v=20261215b"></script>
-  <script src="./tycoon_game.js?v=20261215b"></script>
-  <script src="./td_game.js?v=20261215b"></script>
-  <script src="./connect4_game.js?v=20261215b"></script>
-  <script src="./coop_game.js?v=20261215b"></script>
-  <script src="./soccer_game.js?v=20261215b"></script>
-  <script src="./f1_game.js?v=20261215b"></script>
-  <script src="./ludo_game.js?v=20261215b"></script>
-  <script src="./machinegg_game.js?v=20261215b"></script>
-  <script src="./factory_game.js?v=20261215b"></script>
-  <script src="./colony_game.js?v=20261215b"></script>
-  <script src="./logistics_game.js?v=20261215b"></script>
-  <script src="./openfront_game.js?v=20261215b"></script>
-  <script src="./app.js?v=20261215b"></script>
+  <script src="./tasks_bundle.js?v=20261216a"></script>
+  <script src="./circuit_svg.js?v=20261216a"></script>
+  <script src="./winter_gfx.js?v=20261216a"></script>
+  <script src="./chess_local.js?v=20261216a"></script>
+  <script src="./brawl_local.js?v=20261216a"></script>
+  <script src="./obby_game.js?v=20261216a"></script>
+  <script src="./tycoon_game.js?v=20261216a"></script>
+  <script src="./td_game.js?v=20261216a"></script>
+  <script src="./connect4_game.js?v=20261216a"></script>
+  <script src="./coop_game.js?v=20261216a"></script>
+  <script src="./soccer_game.js?v=20261216a"></script>
+  <script src="./f1_game.js?v=20261216a"></script>
+  <script src="./ludo_game.js?v=20261216a"></script>
+  <script src="./machinegg_game.js?v=20261216a"></script>
+  <script src="./factory_game.js?v=20261216a"></script>
+  <script src="./colony_game.js?v=20261216a"></script>
+  <script src="./logistics_game.js?v=20261216a"></script>
+  <script src="./openfront_game.js?v=20261216a"></script>
+  <script src="./app.js?v=20261216a"></script>
 </body>
 </html>

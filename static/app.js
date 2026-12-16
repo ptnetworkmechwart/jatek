@@ -281,9 +281,43 @@
     },
   };
 
+  const GRADE_11_DEFAULT_ROSTER = [
+    "Bácsik Zsombor", "Bartha Norbert", "Biró-Zsirnameczki Ádám", "Bognár Zsolt Balázs",
+    "Boros Barnabás", "Boros Máté Levente", "Csik Patrik", "Főczin Bence",
+    "Gere-Nagy Roland", "Gulyás Szabolcs", "Győri Roland Attila", "Keresztesi Arnold Dorián",
+    "Kiss Ádám", "Kövesi Bálint Zoltán", "Mundrák Zsombor", "Ötvös Zoltán",
+    "Petró Leonárd", "Pósán Patrik", "Rédai Ferenc", "Szabó Viktor Ábrahám",
+    "Szabó Zsolt", "Sztancs Ármin", "Tarcsai Imre Zsolt", "Tóth Balázs Zsolt",
+    "Tóth Martin Kristóf", "Vágó Péter", "Vinkler Lajos Szabolcs", "Zsiros Gergő Dávid",
+  ];
+
+  const GAME_META_LIST = [
+    { key: "obby",      name: "Téli Akadálypálya (3D)",        kind: "completion", maxProg: 6,     unit: "szint" },
+    { key: "tycoon",    name: "Hótakarító Szimulátor (3D)",    kind: "completion", maxProg: 8,     unit: "zóna" },
+    { key: "td",        name: "Hóvár Védelem",                 kind: "completion", maxProg: 20,    unit: "hullám" },
+    { key: "coop",      name: "Téli Páros Kaland (3D)",        kind: "completion", maxProg: 5,     unit: "pálya" },
+    { key: "factory",   name: "3D Automatizált Gyárváros",     kind: "completion", maxProg: 7,     unit: "fázis" },
+    { key: "colony",    name: "3D Téli Város & Citadella",     kind: "completion", maxProg: 4,     unit: "Citadella" },
+    { key: "logistics", name: "Logisztika & Úthálózat Mester", kind: "completion", maxProg: 80,    unit: "szállítmány" },
+    { key: "openfront", name: "Téli Front: Birodalom",         kind: "completion", maxProg: 80,    unit: "% terület" },
+    { key: "machinegg", name: "A Tojásgyár",                   kind: "completion", maxProg: 50000, unit: "Ft" },
+    { key: "f1",        name: "F1 3D Nagydíj",                 kind: "points",     maxProg: 10,    unit: "futam" },
+    { key: "chess",     name: "Sakk-Párbaj",                   kind: "wins",       maxProg: 1,     unit: "győzelem" },
+    { key: "brawl",     name: "Hócsata Aréna (3D)",            kind: "wins",       maxProg: 1,     unit: "győzelem" },
+    { key: "connect4",  name: "Négy a Sorban",                 kind: "wins",       maxProg: 1,     unit: "győzelem" },
+    { key: "soccer",    name: "Téli Foci Aréna (3D)",          kind: "wins",       maxProg: 1,     unit: "győzelem" },
+    { key: "ludo",      name: "Ki Nevet a Végén",              kind: "wins",       maxProg: 1,     unit: "győzelem" },
+    { key: "practice",  name: "Gyakorló",                      kind: "practice",   maxProg: 0,     unit: "helyes" },
+  ];
+
   const state = {
     grade: "9",
+    studentName: "",
     pickedGame: "chess",
+    activeGame: null,
+    activeGameStartMs: 0,
+    activeTasksSolved: 0,
+    activeWinSubmitted: false,
     muted: false,
     audioCtx: null,
     openTaskId: null,
@@ -298,6 +332,10 @@
     teacherPw: null,
     teacherState: null,
     prevViewBeforeTeacher: "grade-view",
+    prevViewBeforeRank: "menu-view",
+    rankTab: "game",
+    rankGrade: "11",
+    rankGame: "obby",
     pracTask: null,
     pracLastId: null,
     pracCorrect: 0,
@@ -306,6 +344,9 @@
   };
 
   function playSfx(type) {
+    if (type === "win" && state.activeGame) {
+      submitActiveProgress(true);
+    }
     if (state.muted) return;
     try {
       if (!state.audioCtx) {
@@ -411,18 +452,26 @@
   }
 
   async function checkTask(taskId, submission) {
+    let res;
     if (!useStaticFallback) {
       try {
-        return await api("/api/practice/check", { task_id: taskId, submission });
+        res = await api("/api/practice/check", { task_id: taskId, submission });
       } catch (e) {
         if (e && e.noBackend && window.StaticArenaFallback) {
           useStaticFallback = true;
-          return window.StaticArenaFallback.checkTask(taskId, submission);
+          res = window.StaticArenaFallback.checkTask(taskId, submission);
+        } else {
+          throw e;
         }
-        throw e;
       }
+    } else {
+      res = window.StaticArenaFallback.checkTask(taskId, submission);
     }
-    return window.StaticArenaFallback.checkTask(taskId, submission);
+    if (res && res.correct && state.activeGame) {
+      state.activeTasksSolved += 1;
+      submitActiveProgress(false);
+    }
+    return res;
   }
 
   function isModalOpen() {
@@ -588,11 +637,177 @@
     }
   }
 
+  function fmtDurationHu(sec) {
+    const s = Math.max(0, Math.round(sec || 0));
+    const m = Math.floor(s / 60), r = s % 60;
+    return m === 0 ? `${r} mp` : `${m} p ${String(r).padStart(2, "0")} mp`;
+  }
+
+  function parseNums(str) {
+    const m = String(str || "").replace(/\s+/g, " ").match(/[\d]+(?:[.,]\d+)?/g);
+    return m ? m.map((x) => Number(x.replace(",", "."))) : [];
+  }
+
+  function extractGameSnapshot(gk, fromWin) {
+    const dur = Math.max(1, (Date.now() - state.activeGameStartMs) / 1000);
+    const durStr = fmtDurationHu(dur);
+    const base = {
+      grade: state.grade,
+      name: state.studentName,
+      game: gk,
+      durationSec: dur,
+      tasksSolved: state.activeTasksSolved,
+      won: false,
+      progress: 0,
+      progressMax: 0,
+      scoreNum: 0,
+      summary: "",
+    };
+
+    if (gk === "obby") {
+      const won = !$("obby-win-box").classList.contains("hidden");
+      const nums = parseNums($("obby-stage").textContent);
+      const lvl = won ? 6 : Math.min(6, Math.max(1, nums[0] || 1));
+      const sc = parseNums($("obby-score").textContent)[0] || 0;
+      return { ...base, won, progress: lvl, progressMax: 6, scoreNum: sc, summary: won ? `Végigvíve (6/6 szint) · ${durStr}` : `${lvl} / 6 szint · ${durStr}` };
+    }
+    if (gk === "coop") {
+      const won = !$("coop-win-box").classList.contains("hidden");
+      const nums = parseNums($("coop-stage").textContent);
+      const lvl = won ? 5 : Math.min(5, Math.max(1, nums[0] || 1));
+      const sc = parseNums($("coop-score").textContent)[0] || 0;
+      return { ...base, won, progress: lvl, progressMax: 5, scoreNum: sc, summary: won ? `Végigvíve (5/5 pálya) · ${durStr}` : `${lvl} / 5 pálya · ${durStr}` };
+    }
+    if (gk === "tycoon") {
+      const wt = $("ty-win-text").textContent || "";
+      const won = !$("ty-win-box").classList.contains("hidden") && wt.includes("Sikeresen végigvitted");
+      const zTxt = $("ty-zones").textContent || "";
+      const zn = zTxt.includes("Maradék") ? 8 : Math.min(8, parseNums(zTxt)[0] || 1);
+      const mon = Number(($("ty-money").textContent || "").replace(/[^\d]/g, "")) || 0;
+      return { ...base, won, progress: won ? 8 : zn, progressMax: 8, scoreNum: mon, summary: won ? `Végigvíve (8/8 zóna) · ${durStr}` : `${zn} / 8 zóna · ${durStr}` };
+    }
+    if (gk === "td") {
+      const won = !$("td-win-box").classList.contains("hidden") && ($("td-win-title").textContent || "").includes("MEGVÉDTED");
+      const wv = won ? 20 : Math.min(20, parseNums($("td-wave").textContent)[0] || 0);
+      const lv = parseNums($("td-lives").textContent)[0] || 0;
+      return { ...base, won, progress: wv, progressMax: 20, scoreNum: lv, summary: won ? `Megvédve (20/20 hullám) · ${durStr}` : `${wv} / 20 hullám · ${durStr}` };
+    }
+    if (gk === "factory") {
+      const won = !$("fac-win-box").classList.contains("hidden");
+      const pt = $("fac-proj").textContent || "";
+      const ph = won || pt.includes("Minden Projektfázis") ? 7 : Math.min(7, parseNums(pt)[0] || 1);
+      const cr = Number(($("fac-money").textContent || "").replace(/[^\d]/g, "")) || 0;
+      return { ...base, won, progress: ph, progressMax: 7, scoreNum: cr, summary: won ? `Rakéta kész (7/7 fázis) · ${durStr}` : `${ph} / 7 fázis · ${durStr}` };
+    }
+    if (gk === "colony") {
+      const won = !$("col-win-box").classList.contains("hidden");
+      const cw = $("col-weather").textContent || "";
+      const m = cw.match(/Citadella:\s*(\d+)/);
+      const cit = won ? 4 : (m ? Number(m[1]) : 0);
+      return { ...base, won, progress: cit, progressMax: 4, scoreNum: cit, summary: won ? `Túlélve (4/4 Citadella) · ${durStr}` : `${cit} / 4 Citadella · ${durStr}` };
+    }
+    if (gk === "logistics") {
+      const won = !$("log-win-box").classList.contains("hidden");
+      const sh = won ? 80 : Math.min(80, parseNums($("log-ship").textContent)[0] || 0);
+      const mon = Number(($("log-money").textContent || "").replace(/[^\d]/g, "")) || 0;
+      return { ...base, won, progress: sh, progressMax: 80, scoreNum: mon, summary: won ? `Teljesítve (80/80 szállítmány) · ${durStr}` : `${sh} / 80 szállítmány · ${durStr}` };
+    }
+    if (gk === "openfront") {
+      const won = !$("of-win-box").classList.contains("hidden");
+      const pct = Math.min(100, parseNums($("of-land").textContent)[0] || 0);
+      return { ...base, won, progress: pct, progressMax: 80, scoreNum: pct, summary: won ? `Hódítás kész (${pct.toFixed(1)}%) · ${durStr}` : `${pct.toFixed(1)}% terület · ${durStr}` };
+    }
+    if (gk === "machinegg") {
+      const won = !$("egg-win-box").classList.contains("hidden");
+      const mon = Number(($("egg-money").textContent || "").replace(/[^\d]/g, "")) || 0;
+      return { ...base, won, progress: Math.min(50000, mon), progressMax: 50000, scoreNum: mon, summary: won ? `Gyár kész (${mon.toLocaleString("hu-HU")} Ft) · ${durStr}` : `${mon.toLocaleString("hu-HU")} Ft · ${durStr}` };
+    }
+    if (gk === "f1") {
+      const crTxt = $("f1-credits").textContent || "";
+      const mPt = crTxt.match(/(\d+)\s*pt/);
+      const pts = mPt ? Number(mPt[1]) : 0;
+      const sideTxt = $("f1-side").textContent || "";
+      const mRnd = sideTxt.match(/(\d+)\s*\/\s*10/);
+      const rnd = mRnd ? Number(mRnd[1]) : 0;
+      const seasonWon = !$("f1-win-box").classList.contains("hidden") && ($("f1-win-title").textContent || "").includes("GYŐZTES");
+      return { ...base, won: seasonWon, progress: rnd, progressMax: 10, scoreNum: pts, summary: `${rnd}/10 futam · ${pts} pont` };
+    }
+    if (gk === "practice") {
+      return { ...base, won: false, progress: state.pracCorrect, progressMax: state.pracTotal, scoreNum: state.pracCorrect, summary: `${state.pracCorrect} helyes / ${state.pracTotal} próba` };
+    }
+    // Match/PvP games: chess, brawl, connect4, soccer, ludo
+    const winBoxes = { chess: "lc-win-box", brawl: "lb-win-box", connect4: "c4-win-box", soccer: "soc-win-box", ludo: "ludo-win-box" };
+    const wb = $(winBoxes[gk]);
+    const won = Boolean(fromWin && wb && !wb.classList.contains("hidden"));
+    return { ...base, won, isResult: won, progress: won ? 1 : 0, progressMax: 1, scoreNum: won ? 1 : 0, summary: won ? `1 győzelem · ${durStr}` : `Játszva · ${durStr}` };
+  }
+
+  async function pushLeaderboardRecord(rec) {
+    if (!rec || !rec.name || !rec.game) return;
+    if (!useStaticFallback) {
+      try {
+        await api("/api/leaderboard/submit", rec);
+        return;
+      } catch (e) {
+        if (e && e.noBackend && window.StaticArenaFallback) {
+          useStaticFallback = true;
+        } else {
+          return;
+        }
+      }
+    }
+    if (window.StaticArenaFallback && window.StaticArenaFallback.submitScore) {
+      window.StaticArenaFallback.submitScore(rec);
+    }
+  }
+
+  function submitActiveProgress(fromWin = false) {
+    if (!state.activeGame || !state.studentName) return;
+    if (fromWin && state.activeWinSubmitted) return;
+    const rec = extractGameSnapshot(state.activeGame, fromWin);
+    if (rec.won) state.activeWinSubmitted = true;
+    pushLeaderboardRecord(rec);
+  }
+
+  function startSessionTracker(gameKey) {
+    state.activeGame = gameKey;
+    state.activeGameStartMs = Date.now();
+    state.activeTasksSolved = 0;
+    state.activeWinSubmitted = false;
+  }
+
+  function updateStudentBadge() {
+    const b = $("btn-student");
+    if (!b) return;
+    if (state.studentName) {
+      b.textContent = `Tanuló: ${state.studentName} (Váltás)`;
+      b.classList.remove("hidden");
+    } else {
+      b.classList.add("hidden");
+    }
+  }
+
   const appHooks = {
     drawTask, checkTask, openTaskModal, closeTaskModal, isModalOpen, cancelModal, showToast, playSfx,
+    reportScore(gameKey, partial) {
+      if (!state.studentName) return;
+      const dur = Math.max(1, (Date.now() - state.activeGameStartMs) / 1000);
+      pushLeaderboardRecord({
+        grade: state.grade,
+        name: state.studentName,
+        game: gameKey,
+        durationSec: dur,
+        tasksSolved: state.activeTasksSolved,
+        ...partial,
+      });
+    },
   };
 
   function showView(viewId, isGameScreen = false) {
+    if (state.activeGame) {
+      submitActiveProgress(false);
+      state.activeGame = null;
+    }
     LocalChess.stop();
     LocalBrawl.stop();
     ObbyGame.stop();
@@ -612,29 +827,272 @@
     closeHelpModal();
     document.body.classList.toggle("in-game", isGameScreen);
     if (isGameScreen) blurActive();
-    for (const id of ["grade-view", "menu-view", "setup-view", "chess-view", "brawl-view", "obby-view", "tycoon-view", "td-view", "practice-view", "connect4-view", "coop-view", "soccer-view", "f1-view", "ludo-view", "teacher-view", "machinegg-view", "factory-view", "colony-view", "logistics-view", "openfront-view"]) {
+    for (const id of ["grade-view", "login-view", "rank-view", "menu-view", "setup-view", "chess-view", "brawl-view", "obby-view", "tycoon-view", "td-view", "practice-view", "connect4-view", "coop-view", "soccer-view", "f1-view", "ludo-view", "teacher-view", "machinegg-view", "factory-view", "colony-view", "logistics-view", "openfront-view"]) {
       $(id).classList.toggle("hidden", id !== viewId);
     }
     $("btn-change-grade").classList.toggle("hidden", viewId === "grade-view" || viewId === "teacher-view" || isGameScreen);
     $("btn-teacher").classList.toggle("hidden", isGameScreen);
+    $("btn-leaderboard").classList.toggle("hidden", isGameScreen);
+    updateStudentBadge();
+    if (isGameScreen || viewId === "grade-view" || viewId === "login-view" || viewId === "teacher-view") {
+      if (isGameScreen || viewId === "grade-view") $("btn-student").classList.add("hidden");
+    }
     $("topbar-title").textContent =
       viewId === "teacher-view" ? "Tanári beállítások" :
+      viewId === "rank-view" ? "Ranglista és Osztályteljesítmény" :
+      viewId === "login-view" ? `${(GRADE_META[state.grade] || GRADE_META["9"]).label} · Tanulói belépés` :
       viewId === "grade-view" ? "Válassz évfolyamot" :
       `Válassz játékot · ${(GRADE_META[state.grade] || GRADE_META["9"]).label}`;
   }
+
+  function renderRosterButtons(filterText = "") {
+    const grid = $("login-roster-grid");
+    if (!grid) return;
+    grid.innerHTML = "";
+    const q = filterText.trim().toLowerCase();
+    const list = GRADE_11_DEFAULT_ROSTER.filter((n) => !q || n.toLowerCase().includes(q));
+    if (!list.length) {
+      grid.innerHTML = `<div class="sub">Nincs találat erre a névre.</div>`;
+      return;
+    }
+    for (const name of list) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = `btn sm roster-btn ${state.studentName === name ? "good" : ""}`;
+      btn.textContent = name;
+      btn.onclick = () => selectStudentAndEnter(name);
+      grid.appendChild(btn);
+    }
+  }
+
+  function selectStudentAndEnter(name) {
+    const clean = String(name || "").trim();
+    if (!clean) return;
+    state.studentName = clean;
+    try {
+      window.localStorage.setItem(`fla_student_${state.grade}`, clean);
+    } catch {}
+    showToast(`Belépve: ${clean}`, "good", 1800);
+    showView("menu-view", false);
+  }
+
+  function openStudentLogin(forceAsk = true) {
+    const is11 = state.grade === "11";
+    const gm = GRADE_META[state.grade] || GRADE_META["9"];
+    $("login-title").textContent = `${gm.label} — Tanulói belépés`;
+    $("login-roster-wrap").classList.toggle("hidden", !is11);
+    $("login-custom-form").classList.toggle("hidden", is11);
+    if (!forceAsk) {
+      try {
+        const saved = window.localStorage.getItem(`fla_student_${state.grade}`) || "";
+        if (saved && (!is11 || GRADE_11_DEFAULT_ROSTER.includes(saved))) {
+          state.studentName = saved;
+          showView("menu-view", false);
+          return;
+        }
+      } catch {}
+    }
+    if (is11) {
+      $("login-search").value = "";
+      renderRosterButtons("");
+      showView("login-view", false);
+      setTimeout(() => $("login-search").focus(), 40);
+    } else {
+      try {
+        $("login-name-input").value = state.studentName || window.localStorage.getItem(`fla_student_${state.grade}`) || "";
+      } catch { $("login-name-input").value = state.studentName || ""; }
+      showView("login-view", false);
+      setTimeout(() => $("login-name-input").focus(), 40);
+    }
+  }
+
+  $("login-search").oninput = () => renderRosterButtons($("login-search").value);
+  $("login-back-grade").onclick = () => showView("grade-view", false);
+  $("login-custom-form").onsubmit = (ev) => {
+    ev.preventDefault();
+    selectStudentAndEnter($("login-name-input").value);
+  };
+  $("btn-student").onclick = () => openStudentLogin(true);
 
   document.querySelectorAll("#grade-view .grade-card").forEach((card) => {
     card.onclick = () => {
       state.grade = card.dataset.grade || "9";
       state.pracLastId = null;
       state.recentTaskIds = [];
+      state.studentName = "";
       const gm = GRADE_META[state.grade] || GRADE_META["9"];
       $("btn-change-grade").textContent = gm.short;
-      showView("menu-view", false);
+      openStudentLogin(false);
     };
   });
 
   $("btn-change-grade").onclick = () => showView("grade-view", false);
+
+  // ---------- LEADERBOARD / RANGLISTA VIEW ----------
+  async function fetchLeaderboardData(grade) {
+    if (!useStaticFallback) {
+      try {
+        return await api(`/api/leaderboard?grade=${encodeURIComponent(grade)}`);
+      } catch (e) {
+        if (e && e.noBackend && window.StaticArenaFallback) {
+          useStaticFallback = true;
+        } else {
+          throw e;
+        }
+      }
+    }
+    if (window.StaticArenaFallback && window.StaticArenaFallback.getLeaderboard) {
+      return window.StaticArenaFallback.getLeaderboard(grade);
+    }
+    return { ok: true, grade, roster11: GRADE_11_DEFAULT_ROSTER, games: GAME_META_LIST, records: {} };
+  }
+
+  function sortGameRows(rows, meta) {
+    const kind = (meta && meta.kind) || "completion";
+    return [...rows].sort((a, b) => {
+      if (a.hasScore !== b.hasScore) return a.hasScore ? -1 : 1;
+      if (!a.hasScore) return a.name.localeCompare(b.name, "hu");
+      const ra = a.rec, rb = b.rec;
+      if (kind === "wins") {
+        if ((rb.wins || 0) !== (ra.wins || 0)) return (rb.wins || 0) - (ra.wins || 0);
+        return (ra.durationSec || 999999) - (rb.durationSec || 999999);
+      }
+      if (kind === "points" || kind === "practice") {
+        if ((rb.scoreNum || 0) !== (ra.scoreNum || 0)) return (rb.scoreNum || 0) - (ra.scoreNum || 0);
+        return (rb.progress || 0) - (ra.progress || 0);
+      }
+      if (Boolean(rb.won) !== Boolean(ra.won)) return rb.won ? 1 : -1;
+      if (ra.won && rb.won) {
+        if ((ra.durationSec || 999999) !== (rb.durationSec || 999999)) return (ra.durationSec || 999999) - (rb.durationSec || 999999);
+      }
+      if ((rb.progress || 0) !== (ra.progress || 0)) return (rb.progress || 0) - (ra.progress || 0);
+      if ((rb.scoreNum || 0) !== (ra.scoreNum || 0)) return (rb.scoreNum || 0) - (ra.scoreNum || 0);
+      return a.name.localeCompare(b.name, "hu");
+    });
+  }
+
+  async function renderLeaderboardView() {
+    $("rk-grade").value = state.rankGrade;
+    $("rk-game").value = state.rankGame;
+    $("rk-tab-game").className = `btn sm ${state.rankTab === "game" ? "primary" : ""}`;
+    $("rk-tab-class").className = `btn sm ${state.rankTab === "class" ? "primary" : ""}`;
+    $("rk-game-wrap").classList.toggle("hidden", state.rankTab !== "game");
+
+    const data = await fetchLeaderboardData(state.rankGrade);
+    const records = data.records || {};
+    const roster = state.rankGrade === "11"
+      ? Array.from(new Set([...(data.roster11 || GRADE_11_DEFAULT_ROSTER), ...Object.keys(records)]))
+      : Object.keys(records).sort((a, b) => a.localeCompare(b, "hu"));
+
+    const wrap = $("rk-table-wrap");
+    const sumBar = $("rk-summary-bar");
+
+    if (state.rankTab === "game") {
+      const gk = state.rankGame;
+      const meta = GAME_META_LIST.find((m) => m.key === gk) || GAME_META_LIST[0];
+      const rows = roster.map((name) => {
+        const rec = records[name] && records[name][gk];
+        return { name, hasScore: Boolean(rec), rec: rec || null };
+      });
+      const sorted = sortGameRows(rows, meta);
+      const playedCnt = sorted.filter((r) => r.hasScore).length;
+      const wonCnt = sorted.filter((r) => r.hasScore && r.rec.won).length;
+      sumBar.textContent = `${meta.name} · ${state.rankGrade}. osztály · Játszott: ${playedCnt} fő · Teljesítette: ${wonCnt} fő`;
+
+      if (!sorted.length) {
+        wrap.innerHTML = `<div style="padding:16px;" class="sub">Ebben az évfolyamban még nincs mentett eredmény ehhez a játékhoz.</div>`;
+        return;
+      }
+      let html = `<table class="rk-table"><thead><tr><th>#</th><th>Tanuló neve</th><th>Eredmény (Szint / Állapot)</th><th>Idő</th><th>Feladatok</th></tr></thead><tbody>`;
+      let pos = 0;
+      sorted.forEach((row) => {
+        if (row.hasScore) pos += 1;
+        const rkCls = row.hasScore && pos <= 3 ? `rk-rank-${pos}` : "";
+        const isMe = state.studentName && row.name === state.studentName && state.rankGrade === state.grade;
+        const r = row.rec;
+        const statusTxt = row.hasScore ? (r.summary || `${r.progress || 0} ${meta.unit}`) : `<span style="color:#64748b;">Még nem játszott</span>`;
+        const durTxt = row.hasScore && r.durationSec > 0 ? fmtDurationHu(r.durationSec) : "-";
+        const tTxt = row.hasScore ? `${r.tasksSolved || 0} helyes` : "-";
+        html += `<tr class="${isMe ? "me-row" : ""}"><td class="${rkCls}">${row.hasScore ? `${pos}.` : "-"}</td><td><b>${row.name}</b></td><td>${statusTxt}</td><td>${durTxt}</td><td>${tTxt}</td></tr>`;
+      });
+      html += `</tbody></table>`;
+      wrap.innerHTML = html;
+    } else {
+      const list = roster.map((name) => {
+        const stuGames = records[name] || {};
+        const entries = Object.entries(stuGames);
+        const completed = entries.filter(([, r]) => r.won).length;
+        const tasks = entries.reduce((acc, [, r]) => acc + (r.tasksSolved || 0), 0);
+        return { name, entries, completed, tasks };
+      }).sort((a, b) => b.completed - a.completed || b.entries.length - a.entries.length || b.tasks - a.tasks || a.name.localeCompare(b.name, "hu"));
+
+      sumBar.textContent = `${state.rankGrade}. osztály összesítő · ${list.length} tanuló`;
+      if (!list.length) {
+        wrap.innerHTML = `<div style="padding:16px;" class="sub">Ebben az évfolyamban még nincs bejelentkezett tanuló.</div>`;
+        return;
+      }
+      let html = `<table class="rk-table"><thead><tr><th>#</th><th>Tanuló neve</th><th>Kész játék</th><th>Feladatok</th><th>Játékonkénti eredmények &amp; Idők</th></tr></thead><tbody>`;
+      list.forEach((row, idx) => {
+        const isMe = state.studentName && row.name === state.studentName && state.rankGrade === state.grade;
+        const pills = row.entries.length
+          ? row.entries.map(([gk, r]) => {
+              const gm = GAME_META_LIST.find((m) => m.key === gk);
+              const label = gm ? gm.name.replace(/ \(3D\)/g, "") : gk;
+              return `<span class="rk-pill ${r.won ? "won" : ""}"><b>${label}:</b> ${r.summary || fmtDurationHu(r.durationSec)}</span>`;
+            }).join("")
+          : `<span style="color:#64748b; font-size:12px;">Még nincs rögzített eredmény</span>`;
+        html += `<tr class="${isMe ? "me-row" : ""}"><td>${idx + 1}.</td><td><b>${row.name}</b></td><td>${row.completed} db</td><td>${row.tasks}</td><td>${pills}</td></tr>`;
+      });
+      html += `</tbody></table>`;
+      wrap.innerHTML = html;
+    }
+  }
+
+  function openLeaderboard(preferredGame = null, fromView = null) {
+    const visibleMain = fromView || ["grade-view", "login-view", "menu-view", "setup-view", "practice-view"].find((id) => !$(id).classList.contains("hidden")) || "menu-view";
+    state.prevViewBeforeRank = visibleMain;
+    state.rankGrade = state.grade || "11";
+    if (preferredGame) {
+      state.rankGame = preferredGame;
+      state.rankTab = "game";
+    }
+    showView("rank-view", false);
+    renderLeaderboardView().catch((e) => showToast(e.message, "bad"));
+  }
+
+  $("btn-leaderboard").onclick = () => openLeaderboard(null);
+  $("setup-rank-btn").onclick = () => openLeaderboard(state.pickedGame || "obby", "setup-view");
+  $("rk-back-btn").onclick = () => showView(state.prevViewBeforeRank || "menu-view", false);
+  $("rk-grade").onchange = () => { state.rankGrade = $("rk-grade").value; renderLeaderboardView(); };
+  $("rk-game").onchange = () => { state.rankGame = $("rk-game").value; renderLeaderboardView(); };
+  $("rk-tab-game").onclick = () => { state.rankTab = "game"; renderLeaderboardView(); };
+  $("rk-tab-class").onclick = () => { state.rankTab = "class"; renderLeaderboardView(); };
+  $("rk-refresh-btn").onclick = () => renderLeaderboardView();
+  $("rk-reset-btn").onclick = async () => {
+    const pw = state.teacherPw || window.prompt("Tanári jelszó a ranglista nullázásához:");
+    if (!pw) return;
+    try {
+      if (!useStaticFallback) {
+        try {
+          await api("/api/leaderboard/reset", { password: pw, grade: state.rankGrade });
+        } catch (e) {
+          if (e && e.noBackend && window.StaticArenaFallback) {
+            useStaticFallback = true;
+            await window.StaticArenaFallback.clearLeaderboard(pw, state.rankGrade);
+          } else {
+            throw e;
+          }
+        }
+      } else {
+        await window.StaticArenaFallback.clearLeaderboard(pw, state.rankGrade);
+      }
+      state.teacherPw = pw;
+      showToast(`${state.rankGrade}. osztály ranglistája nullázva.`, "good", 2400);
+      renderLeaderboardView();
+    } catch (e) {
+      showToast(e.message, "bad", 2600);
+    }
+  };
 
   function renderTeacherPanel() {
     if (!state.teacherState) return;
@@ -809,17 +1267,19 @@
 
   $("btn-launch-game").onclick = async () => {
     const pick = state.pickedGame;
+    const stu = state.studentName || "1. Játékos";
     if (pick === "chess") {
       const opts = {
         vsBot: $("ch-mode").value === "bot",
         topic: "mixed",
         variant: $("ch-variant").value,
         clock: Number($("ch-clock").value || 0),
-        p1Name: $("ch-p1").value.trim() || "1. Játékos",
+        p1Name: ($("ch-p1").value.trim() && $("ch-p1").value.trim() !== "1. Játékos") ? $("ch-p1").value.trim() : stu,
         p2Name: $("ch-p2").value.trim() || "2. Játékos",
       };
       state.lastChessOpts = opts;
       showView("chess-view", true);
+      startSessionTracker("chess");
       LocalChess.start(opts, appHooks);
     } else if (pick === "brawl") {
       const opts = {
@@ -829,32 +1289,38 @@
         goal: Number($("br-goal").value || 3),
         p1Brawler: $("br-p1-char").value,
         p2Brawler: $("br-p2-char").value,
-        p1Name: "1. Játékos",
+        p1Name: stu,
         p2Name: "2. Játékos",
       };
       state.lastBrawlOpts = opts;
       showView("brawl-view", true);
+      startSessionTracker("brawl");
       LocalBrawl.start(opts, appHooks);
     } else if (pick === "obby") {
       showView("obby-view", true);
+      startSessionTracker("obby");
       ObbyGame.start({ topic: "mixed" }, appHooks);
     } else if (pick === "tycoon") {
       showView("tycoon-view", true);
+      startSessionTracker("tycoon");
       TycoonGame.start({ topic: "mixed" }, appHooks);
     } else if (pick === "td") {
       showView("td-view", true);
+      startSessionTracker("td");
       TDGame.start({ topic: "mixed" }, appHooks);
     } else if (pick === "connect4") {
       const opts = {
         vsBot: $("c4-mode").value === "bot",
-        p1Name: $("c4-p1").value.trim() || "Piros",
+        p1Name: ($("c4-p1").value.trim() && $("c4-p1").value.trim() !== "Piros") ? $("c4-p1").value.trim() : stu,
         p2Name: $("c4-p2").value.trim() || "Sárga",
       };
       state.lastConnect4Opts = opts;
       showView("connect4-view", true);
+      startSessionTracker("connect4");
       Connect4Game.start(opts, appHooks);
     } else if (pick === "coop") {
       showView("coop-view", true);
+      startSessionTracker("coop");
       CoopGame.start({ topic: "mixed" }, appHooks);
     } else if (pick === "soccer") {
       const opts = {
@@ -863,6 +1329,7 @@
       };
       state.lastSoccerOpts = opts;
       showView("soccer-view", true);
+      startSessionTracker("soccer");
       SoccerGame.start(opts, appHooks);
     } else if (pick === "f1") {
       const opts = {
@@ -871,10 +1338,11 @@
       };
       state.lastF1Opts = opts;
       showView("f1-view", true);
+      startSessionTracker("f1");
       F1Game.start(opts, appHooks);
     } else if (pick === "ludo") {
       const act = $("ludo-action").value;
-      const name = $("ludo-name").value.trim() || "Játékos";
+      const name = ($("ludo-name").value.trim() && $("ludo-name").value.trim() !== "Játékos") ? $("ludo-name").value.trim() : stu;
       try {
         let res;
         if (!useStaticFallback) {
@@ -894,12 +1362,14 @@
                 return;
               }
               showView("ludo-view", true);
+              startSessionTracker("ludo");
               LudoGame.startLocal(name, appHooks);
               return;
             }
             throw e;
           }
           showView("ludo-view", true);
+          startSessionTracker("ludo");
           LudoGame.start(res, appHooks);
         } else {
           if (act === "join") {
@@ -907,6 +1377,7 @@
             return;
           }
           showView("ludo-view", true);
+          startSessionTracker("ludo");
           LudoGame.startLocal(name, appHooks);
         }
       } catch (e) {
@@ -916,49 +1387,61 @@
       const opts = { mode: $("egg-mode").value };
       state.lastEggOpts = opts;
       showView("machinegg-view", true);
+      startSessionTracker("machinegg");
       MachineggGame.start(opts, appHooks);
     } else if (pick === "factory") {
       showView("factory-view", true);
+      startSessionTracker("factory");
       FactoryGame.start({}, appHooks);
     } else if (pick === "colony") {
       showView("colony-view", true);
+      startSessionTracker("colony");
       ColonyGame.start({}, appHooks);
     } else if (pick === "logistics") {
       showView("logistics-view", true);
+      startSessionTracker("logistics");
       LogisticsGame.start({}, appHooks);
     } else if (pick === "openfront") {
       showView("openfront-view", true);
+      startSessionTracker("openfront");
       OpenFrontGame.start({}, appHooks);
     } else {
       showView("practice-view", false);
+      startSessionTracker("practice");
       drawPracticeTask();
     }
   };
 
-  $("lc-rematch").onclick = () => { if (state.lastChessOpts) LocalChess.start(state.lastChessOpts, appHooks); };
-  $("lb-restart").onclick = () => { if (state.lastBrawlOpts) LocalBrawl.start(state.lastBrawlOpts, appHooks); };
-  $("lb-win-rematch").onclick = () => { if (state.lastBrawlOpts) LocalBrawl.start(state.lastBrawlOpts, appHooks); };
-  $("obby-restart").onclick = () => ObbyGame.start({ topic: "mixed" }, appHooks);
-  $("obby-win-rematch").onclick = () => ObbyGame.start({ topic: "mixed" }, appHooks);
-  $("ty-restart").onclick = () => TycoonGame.start({ topic: "mixed" }, appHooks);
-  $("td-restart").onclick = () => TDGame.start({ topic: "mixed" }, appHooks);
-  $("c4-rematch").onclick = () => { if (state.lastConnect4Opts) Connect4Game.start(state.lastConnect4Opts, appHooks); };
-  $("coop-restart").onclick = () => CoopGame.start({ topic: "mixed" }, appHooks);
-  $("coop-win-rematch").onclick = () => CoopGame.start({ topic: "mixed" }, appHooks);
-  $("soc-restart").onclick = () => { if (state.lastSoccerOpts) SoccerGame.start(state.lastSoccerOpts, appHooks); };
-  $("soc-win-rematch").onclick = () => { if (state.lastSoccerOpts) SoccerGame.start(state.lastSoccerOpts, appHooks); };
-  $("f1-restart").onclick = () => { F1Game.start(state.lastF1Opts || { laps: 5 }, appHooks); };
+  function restartGame(gk, fn) {
+    submitActiveProgress(false);
+    startSessionTracker(gk);
+    fn();
+  }
+
+  $("lc-rematch").onclick = () => restartGame("chess", () => { if (state.lastChessOpts) LocalChess.start(state.lastChessOpts, appHooks); });
+  $("lb-restart").onclick = () => restartGame("brawl", () => { if (state.lastBrawlOpts) LocalBrawl.start(state.lastBrawlOpts, appHooks); });
+  $("lb-win-rematch").onclick = () => restartGame("brawl", () => { if (state.lastBrawlOpts) LocalBrawl.start(state.lastBrawlOpts, appHooks); });
+  $("obby-restart").onclick = () => restartGame("obby", () => ObbyGame.start({ topic: "mixed" }, appHooks));
+  $("obby-win-rematch").onclick = () => restartGame("obby", () => ObbyGame.start({ topic: "mixed" }, appHooks));
+  $("ty-restart").onclick = () => restartGame("tycoon", () => TycoonGame.start({ topic: "mixed" }, appHooks));
+  $("td-restart").onclick = () => restartGame("td", () => TDGame.start({ topic: "mixed" }, appHooks));
+  $("c4-rematch").onclick = () => restartGame("connect4", () => { if (state.lastConnect4Opts) Connect4Game.start(state.lastConnect4Opts, appHooks); });
+  $("coop-restart").onclick = () => restartGame("coop", () => CoopGame.start({ topic: "mixed" }, appHooks));
+  $("coop-win-rematch").onclick = () => restartGame("coop", () => CoopGame.start({ topic: "mixed" }, appHooks));
+  $("soc-restart").onclick = () => restartGame("soccer", () => { if (state.lastSoccerOpts) SoccerGame.start(state.lastSoccerOpts, appHooks); });
+  $("soc-win-rematch").onclick = () => restartGame("soccer", () => { if (state.lastSoccerOpts) SoccerGame.start(state.lastSoccerOpts, appHooks); });
+  $("f1-restart").onclick = () => restartGame("f1", () => { F1Game.start(state.lastF1Opts || { laps: 5 }, appHooks); });
   $("f1-next-race").onclick = () => {
     const laps = (state.lastF1Opts && state.lastF1Opts.laps) || 5;
     state.lastF1Opts = { laps };
-    F1Game.start({ laps }, appHooks);
+    restartGame("f1", () => F1Game.start({ laps }, appHooks));
   };
-  $("egg-restart").onclick = () => { MachineggGame.start(state.lastEggOpts || { mode: "normal" }, appHooks); };
-  $("egg-win-rematch").onclick = () => { MachineggGame.start(state.lastEggOpts || { mode: "normal" }, appHooks); };
-  $("fac-restart").onclick = () => FactoryGame.start({}, appHooks);
-  $("col-restart").onclick = () => ColonyGame.start({}, appHooks);
-  $("log-restart").onclick = () => LogisticsGame.start({}, appHooks);
-  $("of-restart").onclick = () => OpenFrontGame.start({}, appHooks);
+  $("egg-restart").onclick = () => restartGame("machinegg", () => { MachineggGame.start(state.lastEggOpts || { mode: "normal" }, appHooks); });
+  $("egg-win-rematch").onclick = () => restartGame("machinegg", () => { MachineggGame.start(state.lastEggOpts || { mode: "normal" }, appHooks); });
+  $("fac-restart").onclick = () => restartGame("factory", () => FactoryGame.start({}, appHooks));
+  $("col-restart").onclick = () => restartGame("colony", () => ColonyGame.start({}, appHooks));
+  $("log-restart").onclick = () => restartGame("logistics", () => LogisticsGame.start({}, appHooks));
+  $("of-restart").onclick = () => restartGame("openfront", () => OpenFrontGame.start({}, appHooks));
 
   // ---------- PRACTICE MODE ----------
   $("btn-prac-next").onclick = drawPracticeTask;
@@ -1063,6 +1546,7 @@
       state.pracTotal += 1;
       if (res.correct) state.pracCorrect += 1;
       $("prac-score").textContent = `Helyes: ${state.pracCorrect} / ${state.pracTotal}`;
+      if (!res.correct && state.activeGame) submitActiveProgress(false);
       playSfx(res.correct ? "good" : "bad");
       const fb = $("prac-feedback");
       fb.className = res.correct ? "hint-box" : "err-box";
@@ -1103,7 +1587,7 @@
       sel.value = defVal;
     }
 
-    const f1TrackSel = $("f1-track");
+      const f1TrackSel = $("f1-track");
     if (f1TrackSel && window.F1Game && F1Game.CALENDAR) {
       f1TrackSel.innerHTML = "";
       F1Game.CALENDAR.forEach((tr, idx) => {
@@ -1113,5 +1597,22 @@
         f1TrackSel.appendChild(opt);
       });
     }
+
+    const rkGameSel = $("rk-game");
+    if (rkGameSel) {
+      rkGameSel.innerHTML = "";
+      GAME_META_LIST.forEach((gm) => {
+        const opt = document.createElement("option");
+        opt.value = gm.key;
+        opt.textContent = gm.name;
+        rkGameSel.appendChild(opt);
+      });
+    }
+
+    setInterval(() => {
+      if (state.activeGame && state.studentName) {
+        submitActiveProgress(false);
+      }
+    }, 15000);
   })();
 })();
